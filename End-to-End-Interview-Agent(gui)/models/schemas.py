@@ -178,6 +178,14 @@ class EmailVerificationRequest(BaseModel):
     portalBaseUrl: Optional[str] = None
 
 
+class AutomaticProcessApplicationRequest(BaseModel):
+    applicationId: str
+
+
+class AutomaticFinalizeInterviewRequest(BaseModel):
+    applicationId: str
+
+
 
 
 

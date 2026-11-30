@@ -777,23 +777,102 @@ def delete_candidate_account_db(candidate_email: str) -> Dict[str, Any]:
         }
 
 
-def reset_portal_state_db() -> Dict[str, Any]:
-    """Wipe all roles, candidates, applications, videos, and restore initial bootstrap admin credentials."""
+def get_default_automatic_roles() -> List[Dict[str, Any]]:
+    """Seed 10 categorized roles: 4 ONE_TIME attempt roles and 6 UNLIMITED retake roles."""
+    now_iso = datetime.now().isoformat(timespec="seconds")
+    specs = [
+        # 4 ONE_TIME Roles (Strict single attempt per candidate)
+        ("role_sde_one_time", "Software Development Engineer (SDE)", "Engineering", "Medium", "ONE_TIME", True,
+         ["Algorithms", "Data Structures", "REST APIs", "System Design", "OOP"],
+         "Full technical interview evaluating algorithmic problem solving, API design, clean architecture, and debugging depth.",
+         {"title": "Two Sum & Stream Frequency", "prompt": "Given an integer array nums and integer target, return indices of two numbers summing to target in O(n) time.", "starterCode": "def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\n    return []\n"}),
+        ("role_backend_one_time", "Backend & Distributed Systems Engineer", "Backend & Cloud", "Advanced", "ONE_TIME", True,
+         ["Python", "FastAPI", "PostgreSQL", "Redis", "Microservices", "Concurrency"],
+         "Deep-dive systems assessment covering caching, relational indexing, rate limiting, and fault-tolerant APIs.",
+         {"title": "LRU Cache Eviction Helper", "prompt": "Implement a function returning final cache keys in least-to-most recent order given capacity and operations.", "starterCode": "def simulate_lru(capacity, keys):\n    cache = []\n    for k in keys:\n        if k in cache:\n            cache.remove(k)\n        elif len(cache) >= capacity:\n            cache.pop(0)\n        cache.append(k)\n    return cache\n"}),
+        ("role_aiml_one_time", "Applied AI & Machine Learning Engineer", "AI & Data Science", "Advanced", "ONE_TIME", True,
+         ["Python", "PyTorch", "Machine Learning", "NLP", "Model Evaluation", "RAG"],
+         "Assesses neural architectures, bias-variance trade-offs, embedding retrieval, and production ML deployment.",
+         {"title": "Cosine Similarity Scorer", "prompt": "Compute normalized cosine similarity between two equal-length embedding vectors safely without division by zero.", "starterCode": "def cosine_sim(a, b):\n    dot = sum(x * y for x, y in zip(a, b))\n    na = sum(x * x for x in a) ** 0.5\n    nb = sum(y * y for y in b) ** 0.5\n    return dot / (na * nb) if na and nb else 0.0\n"}),
+        ("role_fullstack_one_time", "Full-Stack Web Developer", "Web Engineering", "Medium", "ONE_TIME", True,
+         ["JavaScript", "TypeScript", "React", "Node.js", "SQL", "REST APIs"],
+         "Evaluates modern frontend state management, async APIs, authentication security, and responsive UI architecture.",
+         {"title": "Debounce Utility Function", "prompt": "Write a rate-safe task deduplication helper or query parser preserving latest event state.", "starterCode": "def parse_query_params(qs):\n    res = {}\n    for part in qs.lstrip('?').split('&'):\n        if '=' in part:\n            k, v = part.split('=', 1)\n            res[k] = v\n    return res\n"}),
+        # 6 UNLIMITED Roles (Unlimited retakes — every application & attempt stays saved)
+        ("role_dsa_unlimited", "Data Structures & Algorithms Practice", "DSA & Problem Solving", "Beginner", "UNLIMITED", True,
+         ["Arrays", "Hash Maps", "Recursion", "Trees", "Graphs", "Time Complexity"],
+         "Practice core data structures, loop invariants, recursion safety, and Big-O optimization with unlimited retakes.",
+         {"title": "Balanced Brackets Validator", "prompt": "Return True if a string of (), {}, [] brackets is validly nested and balanced.", "starterCode": "def is_valid_brackets(s):\n    pairs = {')': '(', '}': '{', ']': '['}\n    stack = []\n    for ch in s:\n        if ch in pairs.values():\n            stack.append(ch)\n        elif ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n    return not stack\n"}),
+        ("role_python_unlimited", "Python & FastAPI Developer Track", "Backend & Cloud", "Beginner", "UNLIMITED", True,
+         ["Python", "FastAPI", "Pydantic", "AsyncIO", "Unit Testing", "JSON"],
+         "Interactive Python & REST API fundamentals covering clean functions, validation schemas, and async endpoints.",
+         {"title": "Log Frequency Aggregator", "prompt": "Count request statuses from event tuples and return sorted counts.", "starterCode": "def count_statuses(events):\n    counts = {}\n    for ev in events:\n        counts[ev] = counts.get(ev, 0) + 1\n    return counts\n"}),
+        ("role_devops_unlimited", "DevOps & Cloud Security Track", "DevOps & Security", "Medium", "UNLIMITED", False,
+         ["Docker", "CI/CD", "Linux", "Cloud Security", "Networking", "Monitoring"],
+         "Covers containerization, environment isolation, HTTPS/TLS, observability, and deployment automation.",
+         None),
+        ("role_db_unlimited", "Database & SQL Systems Track", "Data Engineering", "Medium", "UNLIMITED", False,
+         ["PostgreSQL", "SQL", "Indexing", "Transactions", "Normalization", "Query Tuning"],
+         "Tests relational schema modeling, ACID transactions, B-Tree indexes, joins, and slow-query optimization.",
+         None),
+        ("role_genai_unlimited", "Generative AI & Agentic Systems", "AI & Data Science", "Medium", "UNLIMITED", True,
+         ["LLM Agents", "Prompt Engineering", "Tool Calling", "LangGraph", "Embeddings", "Python"],
+         "Explores structured LLM output schemas, multi-step agent loops, RAG pipelines, and latency/cost guardrails.",
+         {"title": "Token Budget Trimmer", "prompt": "Keep the most recent messages while staying within a character budget.", "starterCode": "def trim_history(messages, max_chars):\n    kept, total = [], 0\n    for msg in reversed(messages):\n        if total + len(msg) > max_chars:\n            break\n        kept.append(msg)\n        total += len(msg)\n    return list(reversed(kept))\n"}),
+        ("role_cs_unlimited", "CS Fundamentals (OS, DBMS & Networks)", "Core CS", "Beginner", "UNLIMITED", False,
+         ["Operating Systems", "Processes & Threads", "DBMS", "Computer Networks", "HTTP/TCP"],
+         "Evaluates core computer science principles across scheduling, deadlocks, HTTP vs TCP, and transaction isolation.",
+         None),
+    ]
+    roles: List[Dict[str, Any]] = []
+    for rid, title, cat, lvl, policy, has_coding, skills, desc, prob in specs:
+        roles.append({
+            "id": rid,
+            "title": title,
+            "category": cat,
+            "level": lvl,
+            "attemptPolicy": policy,
+            "questionCount": 5,
+            "includeCoding": has_coding,
+            "skills": skills,
+            "description": desc,
+            "codingProblem": prob,
+            "status": "OPEN_FOR_APPLICATIONS",
+            "isTimedInterview": False,
+            "timedStartIso": "",
+            "timedEndIso": "",
+            "createdAt": now_iso,
+        })
+    return roles
+
+
+def build_clean_bootstrap_state(seed_roles: Optional[bool] = None) -> Dict[str, Any]:
     import hashlib
     salt = "a9f402c1e8b3719045d2c8f110293847"
-    admin_hash = hashlib.pbkdf2_hmac("sha256", b"Admin@2026", salt.encode("utf-8"), 10000).hex()
-    fresh_state = {
+    admin_pw = cfg.ADMIN_INITIAL_PASSWORD or "Admin@2026"
+    admin_email = (cfg.ADMIN_EMAIL or "admin@institute.edu.in").strip().lower()
+    admin_hash = hashlib.pbkdf2_hmac("sha256", admin_pw.encode("utf-8"), salt.encode("utf-8"), 10000).hex()
+    should_seed = cfg.is_automatic_mode() if seed_roles is None else bool(seed_roles)
+    return {
         "admin": {
-            "email": "admin@institute.edu.in",
+            "email": admin_email,
             "saltHex": salt,
             "passwordHash": admin_hash,
             "passwordChanged": False,
             "updatedAt": datetime.now().isoformat(),
         },
-        "roles": [],
+        "roles": get_default_automatic_roles() if should_seed else [],
         "candidates": {},
         "applications": [],
     }
+
+
+def reset_portal_state_db(seed_roles: Optional[bool] = None) -> Dict[str, Any]:
+    """Wipe all roles, candidates, applications, videos, and restore initial bootstrap state."""
+    fresh_state = build_clean_bootstrap_state(seed_roles=seed_roles)
+    admin_meta = fresh_state["admin"]
+    salt = admin_meta["saltHex"]
+    admin_hash = admin_meta["passwordHash"]
 
     with _db_lock:
         if active_db_engine == "postgresql" and pg_conn:
@@ -811,13 +890,7 @@ def reset_portal_state_db() -> Dict[str, Any]:
                     """,
                     (STORE_KEY, json.dumps(fresh_state)),
                 )
-                cur.execute(
-                    """
-                    INSERT INTO admin_accounts (email, salt_hex, password_hash, password_changed, updated_at)
-                    VALUES (%s, %s, %s, FALSE, NOW());
-                    """,
-                    ("admin@institute.edu.in", salt, admin_hash),
-                )
+                _sync_relational_tables_pg(cur, fresh_state)
         elif sqlite_conn:
             sqlite_conn.execute("DELETE FROM interview_videos;")
             sqlite_conn.execute("DELETE FROM portal_kv_store;")

@@ -28,6 +28,7 @@ from models.schemas import (
     StartInterviewRequest,
     TranscribeAudioRequest,
 )
+import src.config as cfg
 from src.config import GEMINI_API_KEY, GEMINI_API_KEYS, GEMINI_MODEL_NAME, INTERVIEW_TRACES_DIR
 from src.logger import write_api_audit_log
 
@@ -1179,6 +1180,12 @@ def _combine_stage5_scores(interview_score: int, resume_score: Optional[int]) ->
     }
 
 
+def _resolve_selection_decision(score: int) -> str:
+    """Resolve Stage 5 hiring decision against configured PASS_SCORE_CUTOFF."""
+    cutoff = int(getattr(cfg, "PASS_SCORE_CUTOFF", 65) or 65)
+    return "Selected" if int(score or 0) >= cutoff else "Not Selected"
+
+
 def evaluate_full_attempt(req: EvaluateAttemptRequest) -> Dict[str, Any]:
     tech_indices = [
         idx
@@ -1189,7 +1196,7 @@ def evaluate_full_attempt(req: EvaluateAttemptRequest) -> Dict[str, Any]:
 
     if not tech_answers and not req.codingSubmission:
         comp = _combine_stage5_scores(0, req.resumeScore)
-        dec = "Selected" if comp["combinedFinalScore"] >= 75 else "Waitlisted" if comp["combinedFinalScore"] >= 60 else "Not Selected"
+        dec = _resolve_selection_decision(comp["combinedFinalScore"])
         return {
             "provider": "strict_zero_tech_turns",
             "evaluation": {
@@ -1248,7 +1255,7 @@ Return JSON strictly with EXACT keys:
         interview_sc = max(0, min(100, int(gemini_eval["totalScore"])))
         comp = _combine_stage5_scores(interview_sc, req.resumeScore)
         final_sc = comp["combinedFinalScore"]
-        final_dec = "Selected" if final_sc >= 75 else "Waitlisted" if final_sc >= 60 else "Not Selected"
+        final_dec = _resolve_selection_decision(final_sc)
 
         gemini_eval["perQuestionScores"] = aligned_scores
         gemini_eval["perQuestionFeedback"] = aligned_fbs
@@ -1287,7 +1294,7 @@ Return JSON strictly with EXACT keys:
     interview_sc = round(sum(all_s) / max(1, len(all_s)))
     comp = _combine_stage5_scores(interview_sc, req.resumeScore)
     final_sc = comp["combinedFinalScore"]
-    decision = "Selected" if final_sc >= 75 else "Waitlisted" if final_sc >= 60 else "Not Selected"
+    decision = _resolve_selection_decision(final_sc)
     return {
         "provider": "offline_fallback",
         "evaluation": {

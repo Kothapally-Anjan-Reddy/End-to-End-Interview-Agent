@@ -157,6 +157,31 @@ def build_email_content(event_type: str, data: Dict[str, Any]) -> Tuple[str, str
         )
         return subject, plain, _wrap_html_layout(f"Identity Re-Verification — {role_raw}", pre, body)
 
+    if event_type == "STAGE1_BELOW_CUTOFF":
+        score_val = int(data.get("matchPercentage") or 0)
+        min_req = int(data.get("minRequired") or cfg.AUTO_RESUME_MIN_FIT or 40)
+        summary_msg = html.escape(data.get("summaryFeedback") or "Resume skills alignment fell below the screening cutoff.")
+        subject = f"Screening Update: {role_raw} | {brand}"
+        pre = f"Update on your Stage-1 screening for {role_raw} ({score_val}% vs {min_req}% cutoff)."
+        body = f"""
+        <p>Dear <strong>{name}</strong>,</p>
+        <p>Thank you for submitting your application for <strong>{role_title}</strong> ({level} Track) with <strong>{html.escape(brand)}</strong>.</p>
+        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #6366f1;border-radius:12px;padding:16px;margin:16px 0;">
+          <strong>Stage-1 Resume Match:</strong> {score_val}% (Minimum Screening Cutoff: {min_req}%)<br />
+          <div style="margin-top:8px;font-size:13.5px;color:#334155;">{summary_msg}</div>
+        </div>
+        <p>Do not be discouraged — tailor your resume toward the missing role competencies and try our open Unlimited Practice tracks anytime!</p>
+        """
+        plain = (
+            f"Dear {data.get('candidateName', 'Candidate')},\n\n"
+            f"Thank you for applying to {role_raw} with {brand}.\n"
+            f"Stage-1 Resume Match: {score_val}% (Required cutoff: {min_req}%).\n"
+            f"Notes: {data.get('summaryFeedback', '')}\n\n"
+            f"Update your resume projects & skills or explore our Unlimited Practice roles!\n"
+            f"Portal: {cfg.PORTAL_PUBLIC_URL}\nRegards,\n{brand}"
+        )
+        return subject, plain, _wrap_html_layout(f"Screening Update — {role_raw}", pre, body)
+
     if event_type == "APPLICATION_SUBMITTED":
         subject = f"Application Received: {role_raw} | {brand}"
         pre = f"Thank you for applying for {role_raw} with {brand}."
@@ -202,7 +227,7 @@ def build_email_content(event_type: str, data: Dict[str, Any]) -> Tuple[str, str
             <li><strong>Closed Quiet Room:</strong> Take the interview alone in a well-lit, closed environment with zero background voices or second individuals visible.</li>
             <li><strong>Webcam &amp; Microphone Check:</strong> Enable your camera and microphone before starting. Do not cover the lens; leaving the camera frame or hiding your face for <strong>1 continuous minute</strong> auto-submits and flags the test.</li>
             <li><strong>Continuous Identity Match:</strong> Live video is matched continuously against your submitted application photo.</li>
-            <li><strong>Strict Fullscreen Lockout:</strong> The interview runs in mandatory fullscreen. Switching browser tabs, minimizing, or changing windows issues a security strike (<strong>3 strikes = immediate disqualification</strong>).</li>
+            <li><strong>Strict Fullscreen Lockout:</strong> The interview runs in mandatory fullscreen. Switching browser tabs, minimizing, or changing windows issues a security strike (<strong>5 strikes = immediate disqualification</strong>).</li>
             <li><strong>Zero External Devices:</strong> Using mobile phones, secondary screens, or reference notes is strictly prohibited and monitored.</li>
             <li><strong>Adaptive Format (10:00 Max Total):</strong> The AI interviewer listens to your spoken answers and adapts follow-up questions live. Say <em>"Repeat question"</em> or <em>"Clarify"</em> verbally anytime if needed.</li>
           </ul>
@@ -217,7 +242,7 @@ def build_email_content(event_type: str, data: Dict[str, Any]) -> Tuple[str, str
             f"Please follow these mandatory guidelines:\n"
             f"1. Take the interview in a quiet, closed environment alone.\n"
             f"2. Keep your webcam & microphone on; do not cover the camera (1-min absence auto-submits).\n"
-            f"3. Stay in Fullscreen mode with zero tab/window switching (max 3 strikes).\n"
+            f"3. Stay in Fullscreen mode with zero tab/window switching (max 5 strikes).\n"
             f"4. No mobile phones or secondary devices.\n"
             f"5. Maximum total duration is 10:00 minutes. Say 'Repeat question' or 'Clarify' aloud if needed.\n\n"
             f"Launch Portal: {cfg.PORTAL_PUBLIC_URL}\n"

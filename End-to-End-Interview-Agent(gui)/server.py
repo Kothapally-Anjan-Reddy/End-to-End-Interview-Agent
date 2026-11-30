@@ -16,6 +16,7 @@ import zipfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from typing import Any, Dict
 from urllib.parse import quote
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
@@ -25,6 +26,8 @@ from fastapi.staticfiles import StaticFiles
 
 from models.schemas import (
     AnalyzeResumeRequest,
+    AutomaticFinalizeInterviewRequest,
+    AutomaticProcessApplicationRequest,
     AutoScheduleRequest,
     BatchDeadlineEmailRequest,
     BatchResultsEmailRequest,
@@ -62,6 +65,7 @@ from src.config import (
     update_gmail_runtime_config,
 )
 from src.database import (
+    build_clean_bootstrap_state,
     compute_database_storage_metrics,
     delete_candidate_account_db,
     delete_completed_role_from_db,
@@ -168,11 +172,24 @@ async def api_get_config():
         "smtpPort": cfg.SMTP_PORT,
         "smtpUsername": cfg.SMTP_USERNAME or None,
         "emailBrandName": cfg.EMAIL_BRAND_NAME,
+        "portalMode": cfg.PORTAL_OPERATION_MODE,
+        "isAutomaticMode": cfg.is_automatic_mode(),
+        "autoResumeMinFit": cfg.AUTO_RESUME_MIN_FIT,
+        "passScoreCutoff": cfg.PASS_SCORE_CUTOFF,
     }
+
+
+def _require_manual_mode() -> None:
+    if cfg.is_automatic_mode():
+        raise HTTPException(
+            status_code=403,
+            detail="Administrator endpoints are disabled in public automatic deployment mode.",
+        )
 
 
 @app.post("/api/admin/email-config")
 async def route_update_email_config(req: UpdateGmailConfigRequest):
+    _require_manual_mode()
     sender = (req.senderEmail or "").strip()
     provider = (req.provider or "auto").strip().lower() or "auto"
     brevo_key = (req.brevoApiKey or "").strip()
@@ -307,6 +324,7 @@ async def route_parse_resume_file(req: ParseResumeRequest):
 
 @app.get("/api/roles/{role_id}/shortlist")
 async def route_get_role_shortlist(role_id: str):
+    _require_manual_mode()
     res = build_ranked_shortlist(role_id)
     if not res.get("ok"):
         raise HTTPException(status_code=404, detail=res.get("error", "Role not found"))
@@ -315,6 +333,7 @@ async def route_get_role_shortlist(role_id: str):
 
 @app.post("/api/scheduling/auto-assign")
 async def route_auto_schedule(req: AutoScheduleRequest):
+    _require_manual_mode()
     res = await run_in_threadpool(
         auto_schedule_shortlisted_candidates,
         req.roleId,
@@ -429,6 +448,7 @@ async def route_email_notify(req: EmailNotificationRequest):
 
 @app.post("/api/email/notify-deadline")
 async def route_email_notify_deadline(req: BatchDeadlineEmailRequest):
+    _require_manual_mode()
     tasks = []
     for r in req.recipients:
         email = (r.get("email") or "").strip()
@@ -448,6 +468,7 @@ async def route_email_notify_deadline(req: BatchDeadlineEmailRequest):
 
 @app.post("/api/email/notify-results")
 async def route_email_notify_results(req: BatchResultsEmailRequest):
+    _require_manual_mode()
     tasks = []
     for r in req.recipients:
         email = (r.get("email") or "").strip()
@@ -472,12 +493,26 @@ async def route_email_notify_results(req: BatchResultsEmailRequest):
 
 @app.post("/api/email/test")
 async def route_email_test(req: TestEmailRequest):
+    _require_manual_mode()
     return await run_in_threadpool(send_test_email_sync, req.recipientEmail)
 
 
 @app.get("/api/state")
 async def api_get_state():
-    return {"state": load_state_from_db(), "databaseEngine": get_active_db_engine()}
+    state = load_state_from_db()
+    if not isinstance(state, dict) or not state.get("admin"):
+        existing_cands = state.get("candidates") if isinstance(state, dict) else {}
+        existing_apps = state.get("applications") if isinstance(state, dict) else []
+        state = build_clean_bootstrap_state(seed_roles=cfg.is_automatic_mode())
+        if isinstance(existing_cands, dict) and existing_cands:
+            state["candidates"] = existing_cands
+        if isinstance(existing_apps, list) and existing_apps:
+            state["applications"] = existing_apps
+        save_state_to_db(state)
+    elif cfg.is_automatic_mode() and not state.get("roles"):
+        state["roles"] = build_clean_bootstrap_state(seed_roles=True)["roles"]
+        save_state_to_db(state)
+    return {"state": state, "databaseEngine": get_active_db_engine()}
 
 
 @app.post("/api/state/sync")
@@ -573,6 +608,7 @@ async def route_stream_interview_video(video_id: str, request: Request):
 
 @app.get("/api/media/videos")
 async def route_list_interview_videos():
+    _require_manual_mode()
     metrics = compute_database_storage_metrics()
     state = load_state_from_db() or {}
     apps_by_id = {a.get("id"): a for a in (state.get("applications") or []) if a.get("id")}
@@ -590,6 +626,7 @@ async def route_list_interview_videos():
 
 @app.post("/api/media/videos/delete")
 async def route_delete_interview_videos(req: DeleteVideosRequest):
+    _require_manual_mode()
     deleted = await run_in_threadpool(
         delete_interview_videos_db,
         req.videoIds if not req.purgeAll else None,
@@ -614,6 +651,7 @@ async def route_delete_interview_videos(req: DeleteVideosRequest):
 
 @app.delete("/api/roles/{role_id}")
 async def route_delete_completed_role(role_id: str):
+    _require_manual_mode()
     res = await run_in_threadpool(delete_completed_role_from_db, role_id)
     if not res.get("ok"):
         raise HTTPException(status_code=res.get("status_code", 400), detail=res.get("error", "Cannot delete role"))
@@ -630,7 +668,216 @@ async def route_delete_candidate_account(req: DeleteCandidateAccountRequest):
 
 @app.post("/api/admin/reset-portal")
 async def route_admin_reset_portal():
+    _require_manual_mode()
     return await run_in_threadpool(reset_portal_state_db)
+
+
+def _find_app_and_role(state: Dict[str, Any], application_id: str) -> tuple[Dict[str, Any], Dict[str, Any]]:
+    apps = state.get("applications") or []
+    roles = state.get("roles") or []
+    app_obj = next((a for a in apps if a.get("id") == application_id), None)
+    if not isinstance(app_obj, dict):
+        raise HTTPException(status_code=404, detail="Application not found.")
+    role_obj = next((r for r in roles if r.get("id") == app_obj.get("roleId")), None) or {}
+    return app_obj, role_obj
+
+
+@app.post("/api/automatic/process-application")
+async def route_automatic_process_application(req: AutomaticProcessApplicationRequest):
+    if not cfg.is_automatic_mode():
+        raise HTTPException(
+            status_code=400,
+            detail="Automatic screening endpoint is inactive in manual backend mode.",
+        )
+
+    state = await run_in_threadpool(load_state_from_db)
+    if not isinstance(state, dict):
+        raise HTTPException(status_code=404, detail="Portal database is not initialized.")
+
+    app_obj, role_obj = _find_app_and_role(state, req.applicationId)
+    attempt_policy = str(role_obj.get("attemptPolicy") or "ONE_TIME").strip().upper()
+    owner_key = str(app_obj.get("ownerEmail") or app_obj.get("candidateEmail") or "").strip().lower()
+
+    if attempt_policy == "ONE_TIME" and owner_key:
+        prior_exists = any(
+            a.get("id") != app_obj.get("id")
+            and a.get("roleId") == app_obj.get("roleId")
+            and str(a.get("ownerEmail") or a.get("candidateEmail") or "").strip().lower() == owner_key
+            for a in (state.get("applications") or [])
+        )
+        if prior_exists:
+            state["applications"] = [
+                a for a in (state.get("applications") or []) if a.get("id") != app_obj.get("id")
+            ]
+            await run_in_threadpool(save_state_to_db, state)
+            raise HTTPException(
+                status_code=400,
+                detail="This One-Time assessment has already been attempted by your account.",
+            )
+
+    analysis = app_obj.get("resumeMatchAnalysis")
+    if not isinstance(analysis, dict) or analysis.get("matchPercentage") is None:
+        analysis_req = AnalyzeResumeRequest(
+            roleTitle=str(role_obj.get("title") or "Technical Role"),
+            roleCategory=str(role_obj.get("category") or "Engineering"),
+            roleDescription=str(role_obj.get("description") or ""),
+            roleSkills=list(role_obj.get("skills") or []),
+            candidateSkills=str(app_obj.get("skills") or ""),
+            candidateResume=str(app_obj.get("resumeProjects") or ""),
+        )
+        evaluated = await run_in_threadpool(analyze_resume_and_skills_match, analysis_req)
+        analysis = evaluated.get("analysis") or {}
+        app_obj["resumeMatchAnalysis"] = analysis
+
+    raw_match = analysis.get("matchPercentage")
+    if raw_match is None:
+        raw_match = app_obj.get("resumeScore")
+    match_pct = max(0, min(100, int(round(float(raw_match or 0)))))
+    min_fit = int(cfg.AUTO_RESUME_MIN_FIT)
+    approved = match_pct >= min_fit
+
+    app_obj["resumeScore"] = match_pct
+    app_obj["autoScreenedAt"] = datetime.now().isoformat(timespec="seconds")
+
+    cand_email = str(app_obj.get("candidateEmail") or app_obj.get("ownerEmail") or "").strip()
+    cand_name = str(app_obj.get("fullName") or "Candidate").strip()
+    role_title = str(role_obj.get("title") or "Technical Role").strip()
+    role_cat = str(role_obj.get("category") or "").strip()
+    diff_level = str(role_obj.get("level") or "Medium").strip()
+
+    if approved:
+        existing_slot = app_obj.get("scheduledSlot")
+        conf_id = (
+            existing_slot.get("confirmationId")
+            if isinstance(existing_slot, dict) and existing_slot.get("confirmationId")
+            else f"AUTO-{secrets.token_hex(4).upper()}"
+        )
+        app_obj["scheduledSlot"] = {
+            "confirmationId": conf_id,
+            "accessMode": "FLEXIBLE",
+            "startIso": None,
+            "endIso": None,
+            "slotMinutes": 30,
+            "displayLabel": "Any Time (Auto-Approved)",
+        }
+        app_obj["status"] = "APPROVED_FOR_INTERVIEW"
+        app_obj["autoApproved"] = True
+        app_obj["flagged"] = False
+        app_obj["violationReason"] = ""
+        app_obj["verifiedAtIso"] = datetime.now().isoformat(timespec="seconds")
+        event_type = "APPLICATION_APPROVED"
+        email_payload = {
+            "candidateEmail": cand_email,
+            "candidateName": cand_name,
+            "roleTitle": role_title,
+            "roleCategory": role_cat,
+            "difficultyLevel": diff_level,
+            "scheduledSlotLabel": "Any Time (Auto-Approved)",
+            "confirmationId": conf_id,
+        }
+    else:
+        summary_gap = str(
+            analysis.get("matchSummary")
+            or f"Resume and skills alignment ({match_pct}%) fell below the {min_fit}% minimum screening cutoff."
+        )
+        app_obj["status"] = "STAGE1_REJECTED_AUTO"
+        app_obj["autoApproved"] = False
+        app_obj["selectionDecision"] = "Not Shortlisted (Below Cutoff)"
+        app_obj["resultsReleasedAuto"] = True
+        app_obj["aiSummaryFeedback"] = summary_gap
+        event_type = "STAGE1_BELOW_CUTOFF"
+        email_payload = {
+            "candidateEmail": cand_email,
+            "candidateName": cand_name,
+            "roleTitle": role_title,
+            "roleCategory": role_cat,
+            "difficultyLevel": diff_level,
+            "matchPercentage": match_pct,
+            "minRequired": min_fit,
+            "summaryFeedback": summary_gap,
+        }
+
+    await run_in_threadpool(save_state_to_db, state)
+    email_res = (
+        await run_in_threadpool(send_email_sync, event_type, email_payload)
+        if cand_email and "@" in cand_email
+        else {"ok": False, "status": "SKIPPED_NO_EMAIL"}
+    )
+    return {
+        "ok": True,
+        "approved": approved,
+        "matchPercentage": match_pct,
+        "minRequired": min_fit,
+        "application": app_obj,
+        "emailResult": email_res,
+    }
+
+
+@app.post("/api/automatic/finalize-interview")
+async def route_automatic_finalize_interview(req: AutomaticFinalizeInterviewRequest):
+    if not cfg.is_automatic_mode():
+        raise HTTPException(
+            status_code=400,
+            detail="Automatic interview finalization endpoint is inactive in manual backend mode.",
+        )
+
+    state = await run_in_threadpool(load_state_from_db)
+    if not isinstance(state, dict):
+        raise HTTPException(status_code=404, detail="Portal database is not initialized.")
+
+    app_obj, role_obj = _find_app_and_role(state, req.applicationId)
+    is_flagged = bool(app_obj.get("flagged", False))
+    total_score = int(round(float(app_obj.get("totalScore") or 0)))
+    pass_cutoff = int(cfg.PASS_SCORE_CUTOFF)
+
+    if is_flagged:
+        decision = "Flagged (Disqualified)"
+        passed = False
+    elif total_score >= pass_cutoff:
+        decision = "Selected"
+        passed = True
+    else:
+        decision = "Not Selected"
+        passed = False
+
+    app_obj["selectionDecision"] = decision
+    app_obj["passedCutoff"] = passed
+    app_obj["passCutoffUsed"] = pass_cutoff
+    app_obj["resultsReleasedAuto"] = True
+    app_obj["resultsReleasedAtIso"] = datetime.now().isoformat(timespec="seconds")
+
+    await run_in_threadpool(save_state_to_db, state)
+
+    cand_email = str(app_obj.get("candidateEmail") or app_obj.get("ownerEmail") or "").strip()
+    email_res = (
+        await run_in_threadpool(
+            send_email_sync,
+            "RESULTS_RELEASED",
+            {
+                "candidateEmail": cand_email,
+                "candidateName": str(app_obj.get("fullName") or "Candidate").strip(),
+                "roleTitle": str(role_obj.get("title") or "Technical Role").strip(),
+                "roleCategory": str(role_obj.get("category") or "").strip(),
+                "difficultyLevel": str(role_obj.get("level") or "Medium").strip(),
+                "totalScore": total_score,
+                "selectionDecision": decision,
+                "summaryFeedback": str(app_obj.get("aiSummaryFeedback") or "").strip(),
+                "flagged": is_flagged,
+                "violationReason": str(app_obj.get("violationReason") or "").strip(),
+            },
+        )
+        if cand_email and "@" in cand_email
+        else {"ok": False, "status": "SKIPPED_NO_EMAIL"}
+    )
+    return {
+        "ok": True,
+        "passed": passed,
+        "passCutoff": pass_cutoff,
+        "totalScore": total_score,
+        "selectionDecision": decision,
+        "application": app_obj,
+        "emailResult": email_res,
+    }
 
 
 @app.post("/api/vision/verify-face")
@@ -677,7 +924,9 @@ async def route_evaluate_attempt(req: EvaluateAttemptRequest):
 
 @app.get("/api/admin/reports/summary")
 async def api_admin_reports_summary():
+    _require_manual_mode()
     state = load_state_from_db() or {}
+    pass_cutoff = int(getattr(cfg, "PASS_SCORE_CUTOFF", 65) or 65)
     roles = state.get("roles", []) or []
     apps = state.get("applications", []) or []
     role_rows = []
@@ -692,7 +941,7 @@ async def api_admin_reports_summary():
                 str(a.get("selectionDecision", "")).lower().startswith("selected")
                 or str(a.get("selectionDecision", "")).lower().startswith("pass")
                 or str(a.get("selectionDecision", "")).lower().startswith("shortlist")
-                or (isinstance(a.get("totalScore"), (int, float)) and a.get("totalScore", 0) >= 60)
+                or (isinstance(a.get("totalScore"), (int, float)) and a.get("totalScore", 0) >= pass_cutoff)
             )
         ]
         role_rows.append(

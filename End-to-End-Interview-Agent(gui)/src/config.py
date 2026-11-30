@@ -91,6 +91,18 @@ MAX_STORAGE_MB = int(os.getenv("MAX_STORAGE_MB", "1024"))
 STORAGE_WARN_THRESHOLD_PCT = int(os.getenv("STORAGE_WARN_THRESHOLD_PCT", "80"))
 PORT = int(os.getenv("PORT", "3000"))
 
+PORTAL_OPERATION_MODE = (
+    "manual"
+    if os.getenv("PORTAL_OPERATION_MODE", "automatic").strip().lower() == "manual"
+    else "automatic"
+)
+AUTO_RESUME_MIN_FIT = max(0, min(100, int(os.getenv("AUTO_RESUME_MIN_FIT", "40") or "40")))
+PASS_SCORE_CUTOFF = max(0, min(100, int(os.getenv("PASS_SCORE_CUTOFF", "65") or "65")))
+
+
+def is_automatic_mode() -> bool:
+    return PORTAL_OPERATION_MODE == "automatic"
+
 MAX_INTERVIEW_DURATION_SECONDS = 600  # Strict 10-minute global cap for dynamic interviews
 
 EMAIL_LOGS_DIR = BASE_DIR / "email_logs"
