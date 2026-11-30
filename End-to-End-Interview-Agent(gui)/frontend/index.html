@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="portal-api-base" content="" />
+    <title>Institute AI Placement &amp; Assessment Platform</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234F46E5'/%3E%3Cstop offset='100%25' stop-color='%230EA5E9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M16 5.5L24.5 10.4V21.6L16 26.5L7.5 21.6V10.4L16 5.5Z' fill='rgba(255,255,255,0.18)' stroke='%23fff' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M16 9.5L17.9 14.1L22.5 16L17.9 17.9L16 22.5L14.1 17.9L9.5 16L14.1 14.1L16 9.5Z' fill='%23fff'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var savedTheme = localStorage.getItem("PORTAL_THEME_V8");
+          if (savedTheme === "light" || savedTheme === "dark") {
+            document.documentElement.setAttribute("data-theme", savedTheme);
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/css/tokens.css?v=20261130_13" />
+    <link rel="stylesheet" href="/css/base.css?v=20261130_13" />
+    <link rel="stylesheet" href="/css/auth.css?v=20261130_13" />
+    <link rel="stylesheet" href="/css/portal.css?v=20261130_13" />
+    <link rel="stylesheet" href="/css/studio.css?v=20261130_13" />
+    <link rel="stylesheet" href="/css/modals.css?v=20261130_13" />
+  </head>
+  <body>
+    <div class="ambient-canvas-blobs" aria-hidden="true">
+      <span class="ambient-blob blob-1"></span>
+      <span class="ambient-blob blob-2"></span>
+      <span class="ambient-blob blob-3"></span>
+    </div>
+
+    <div id="appRootContainer" class="studio-container auth-only-mode">
+      <!-- Mobile Drawer Overlay -->
+      <div id="sidebarMobileBackdrop" class="sidebar-mobile-backdrop" aria-hidden="true"></div>
+
+      <!-- Left Collapsible Sidebar (Workspace pages only — zero profile duplication) -->
+      <aside id="appSidebar" class="app-sidebar" style="display: none" aria-label="Workspace Navigation">
+        <div class="sidebar-scroll-body">
+          <div class="sidebar-top-header">
+            <button type="button" id="brandHomeTrigger" class="sidebar-brand-btn" title="Go to Home">
+              <div class="brand-logo" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2.5L20.5 7.4V16.6L12 21.5L3.5 16.6V7.4L12 2.5Z" fill="rgba(255,255,255,0.18)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                  <path d="M12 6.2L13.7 10.3L17.8 12L13.7 13.7L12 17.8L10.3 13.7L6.2 12L10.3 10.3L12 6.2Z" fill="currentColor" />
+                </svg>
+              </div>
+              <div class="sidebar-brand-copy">
+                <span class="brand-title">Institute AI</span>
+                <span class="brand-subtitle">Placement Studio</span>
+              </div>
+            </button>
+            <button type="button" id="sidebarCollapseBtn" class="sidebar-collapse-btn" title="Collapse or expand sidebar" aria-label="Toggle sidebar">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <line x1="9" y1="3" x2="9" y2="21" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Candidate Workspace Pages (Separate Focused Views) -->
+          <nav id="candidateNavTabs" class="sidebar-nav-list" style="display: none" aria-label="Candidate Pages">
+            <div class="sidebar-group-heading"><span>Workspace</span></div>
+
+            <button type="button" class="sidebar-nav-item active" data-cand-route="roles" title="Home Overview">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              </span>
+              <span class="sidebar-label">Home</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-cand-route="applications" title="My Applications">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              </span>
+              <span class="sidebar-label">My Applications</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-cand-route="open-roles" title="Open Roles">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+              </span>
+              <span class="sidebar-label">Open Roles</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-cand-route="interview" title="Interview Studio">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              </span>
+              <span class="sidebar-label">Interview Studio</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-cand-route="results" title="My Results">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </span>
+              <span class="sidebar-label">My Results</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-cand-route="inbox" title="Email Inbox">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+              </span>
+              <span class="sidebar-label">Email Inbox</span>
+            </button>
+          </nav>
+
+          <!-- Administrator Workspace Pages -->
+          <nav id="adminNavTabs" class="sidebar-nav-list" style="display: none" aria-label="Administrator Pages">
+            <div class="sidebar-group-heading"><span>Operations</span></div>
+
+            <button type="button" class="sidebar-nav-item active" data-admin-route="dashboard" title="Overview">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+              </span>
+              <span class="sidebar-label">Overview</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-admin-route="create-role" title="Create New Role">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              </span>
+              <span class="sidebar-label">Create Role</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-admin-route="active-roles" title="Running Roles">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              </span>
+              <span class="sidebar-label">Running Roles</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-admin-route="applications" title="Candidate Verification">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </span>
+              <span class="sidebar-label">Verification</span>
+              <span id="adminPendingBadge" class="badge-pill sidebar-badge-pill">0</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-admin-route="completed-roles" title="Completed Drives">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <span class="sidebar-label">Completed Drives</span>
+            </button>
+
+            <button type="button" class="sidebar-nav-item" data-admin-route="reports" title="Results & Selection">
+              <span class="sidebar-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+              </span>
+              <span class="sidebar-label">Results &amp; Selection</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- Bottom Sidebar Controls: Settings Page & Logout -->
+        <div class="sidebar-footer">
+          <button type="button" id="sidebarSettingsBtn" class="sidebar-nav-item" title="Settings & Appearance">
+            <span class="sidebar-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </span>
+            <span class="sidebar-label">Settings</span>
+          </button>
+
+          <button type="button" id="sidebarSignOutBtn" class="sidebar-nav-item sidebar-signout-btn" title="Logout">
+            <span class="sidebar-icon" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            </span>
+            <span class="sidebar-label">Logout</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Column -->
+      <div class="workspace-main-col">
+        <header id="portalTopHeader" class="studio-header">
+          <div class="header-left-cluster">
+            <button type="button" id="mobileSidebarMenuBtn" class="mobile-menu-trigger" aria-label="Open menu">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+
+            <!-- Shown only on Auth (#/login) when Left Sidebar is hidden -->
+            <div id="authTopBrand" class="brand-cluster">
+              <div class="brand-logo" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                  <path d="M12 2.5L20.5 7.4V16.6L12 21.5L3.5 16.6V7.4L12 2.5Z" fill="rgba(255,255,255,0.18)" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                  <path d="M12 6.2L13.7 10.3L17.8 12L13.7 13.7L12 17.8L10.3 13.7L6.2 12L10.3 10.3L12 6.2Z" fill="currentColor" />
+                </svg>
+              </div>
+              <div class="brand-copy">
+                <h1 class="brand-title">Institute AI</h1>
+                <p class="brand-subtitle">Human-Centered Placement Studio</p>
+              </div>
+            </div>
+
+            <!-- Active Workspace Back + Breadcrumb (Shown when signed in) -->
+            <div id="workspaceBreadcrumbBar" class="header-breadcrumb-group" style="display: none">
+              <button type="button" id="portalBackBtn" class="btn-back-pill" title="Go back">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 12H5" /><path d="M12 19l-7-7 7-7" />
+                </svg>
+                <span>Back</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="header-right">
+            <!-- Theme Toggle ONLY on Login screen; once signed in, theme lives cleanly inside Settings -->
+            <button type="button" id="themeToggleBtn" class="theme-toggle-btn" title="Switch color theme">
+              Dark Mode
+            </button>
+
+            <!-- Clickable Status Pill (Shown when logged in) -->
+            <button type="button" id="headerLiveStatusPill" class="header-status-pill" style="display: none" title="View schedule">
+              <span id="headerLiveStatusText">Placement Cycle Active</span>
+            </button>
+
+            <!-- Notifications Shortcut Icon & Popover (Shown when logged in) -->
+            <div id="headerNotifAnchor" class="header-profile-anchor" style="display: none">
+              <button type="button" id="headerNotifBtn" class="header-icon-btn" title="Notifications" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                <span id="headerNotifBadge" class="header-notif-badge" style="display: none">0</span>
+              </button>
+
+              <div id="headerNotifPopover" class="notif-popover-menu" style="display: none" role="dialog" aria-label="Notifications">
+                <div class="notif-popover-header">
+                  <div>
+                    <div class="notif-popover-title">Notifications &amp; Reminders</div>
+                    <div id="headerNotifSubLabel" class="notif-popover-sub">No reminders yet</div>
+                  </div>
+                  <button type="button" id="headerMarkAllReadBtn" class="notif-mark-read-btn">Mark all read</button>
+                </div>
+                <div id="headerNotifList" class="notif-popover-list"></div>
+                <div class="notif-popover-footer">
+                  <button type="button" id="headerOpenInboxBtn" class="notif-footer-btn">Open Full Inbox &rarr;</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top-Right Circular Profile Avatar (Contains ONLY Profile, Settings, Logout) -->
+            <div id="headerProfileAnchor" class="header-profile-anchor" style="display: none">
+              <button type="button" id="headerProfileBtn" class="header-avatar-btn" title="Profile Menu" aria-haspopup="true" aria-expanded="false">
+                <img id="headerProfileAvatarImg" class="header-avatar-img" src="" alt="Profile" style="display: none" />
+                <span id="headerProfileInitials">IN</span>
+                <span class="header-avatar-online-dot" aria-hidden="true"></span>
+              </button>
+
+              <div id="headerProfilePopover" class="profile-popover-menu" style="display: none" role="menu">
+                <div class="popover-user-header">
+                  <div class="popover-avatar-circle" id="popoverAvatarCircle">
+                    <img id="popoverAvatarImg" src="" alt="" style="display: none" />
+                    <span id="popoverAvatarInitials">IN</span>
+                  </div>
+                  <div style="min-width: 0">
+                    <div id="popoverUserName" class="popover-user-name">User</div>
+                    <div id="popoverUserEmail" class="popover-user-email">email@example.com</div>
+                  </div>
+                </div>
+
+                <div id="popoverMenuItems"></div>
+
+                <div class="popover-access-banner">
+                  <div>
+                    <div id="popoverBannerTitle" class="popover-access-title">Portal Status</div>
+                    <div id="popoverBannerSub" class="popover-access-sub">Active session</div>
+                  </div>
+                  <button type="button" id="popoverBannerOpenBtn" class="popover-access-link">Open &rarr;</button>
+                </div>
+
+                <button type="button" id="popoverLogoutBtn" class="popover-menu-item danger">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                  <span>Logout</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <div class="workspace-content-pad">
+          <div id="appBootLoader" class="boot-loader-shell">
+            <div class="boot-loader-spinner" aria-hidden="true"></div>
+            <div class="boot-loader-text">Restoring your workspace...</div>
+          </div>
+
+          <main id="appViewsMount"></main>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Fixed Toast Overlay (Never shifts page layout!) -->
+    <div id="toastBanner" class="toast-banner" style="display: none" role="status" aria-live="polite"></div>
+
+    <div id="appModalsMount"></div>
+
+    <script src="/js/runtime-config.js?v=20261130_13"></script>
+    <script type="module" src="/js/main.js?v=20261130_13"></script>
+  </body>
+</html>

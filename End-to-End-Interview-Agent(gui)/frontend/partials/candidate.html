@@ -1,0 +1,685 @@
+<!-- ===================================================================
+     CANDIDATE ROUTE 1: ROLES & APPLICATIONS (#/candidate/roles)
+     =================================================================== -->
+<!-- ===================================================================
+     CANDIDATE ROUTE 1: HOME OVERVIEW (#/candidate/roles)
+     Clean overview ONLY (Applications, Open Roles & Inbox each have own pages)
+     =================================================================== -->
+<section id="candidateRolesView" class="view-section" style="display: none">
+  <div class="workspace-main-split">
+    <div class="workspace-primary-col">
+      <div class="dashboard-hero-banner">
+        <div class="hero-banner-main">
+          <div class="hero-art-badge" aria-hidden="true">
+            <img id="heroProfilePhotoImg" src="" alt="Profile" style="display: none" />
+            <svg id="heroDefaultBadgeSvg" width="42" height="42" viewBox="0 0 48 48" fill="none">
+              <rect x="4" y="8" width="40" height="32" rx="10" fill="var(--art-wave-bg)" />
+              <circle cx="20" cy="21" r="6" fill="#4F46E5" />
+              <path d="M11 35C11 29.5 15 27 20 27C25 27 29 29.5 29 35" fill="#0EA5E9" />
+              <circle cx="35" cy="18" r="6" fill="#10B981" />
+              <path d="M32.5 18L34.3 19.8L37.8 16.3" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div>
+            <span class="section-pill emerald-pill">Candidate Workspace</span>
+            <h2 id="homeWelcomeHeading" class="hero-heading">Welcome</h2>
+            <p id="homeAccountSub" class="hero-sub">Track your placement cycle progress and upcoming interviews.</p>
+          </div>
+        </div>
+        <div class="hero-Quick-actions">
+          <button type="button" class="btn btn-primary" data-cand-route-jump="open-roles">
+            Explore Open Roles
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card clickable-stat-card" data-cand-route-jump="applications">
+          <div class="stat-card-header">
+            <span class="stat-label">MY APPLICATIONS</span>
+            <span class="stat-icon-badge icon-indigo" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            </span>
+          </div>
+          <div id="statAppliedCount" class="stat-value">0</div>
+          <div class="stat-card-footer">Open My Applications &rarr;</div>
+        </div>
+        <div class="stat-card clickable-stat-card" data-cand-route-jump="interview">
+          <div class="stat-card-header">
+            <span class="stat-label">APPROVED FOR INTERVIEW</span>
+            <span class="stat-icon-badge icon-emerald" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            </span>
+          </div>
+          <div id="statVerifiedReadyCount" class="stat-value" style="color: var(--emerald)">0</div>
+          <div class="stat-card-footer">Enter Interview Studio &rarr;</div>
+        </div>
+        <div class="stat-card clickable-stat-card" data-cand-route-jump="results">
+          <div class="stat-card-header">
+            <span class="stat-label">COMPLETED INTERVIEWS</span>
+            <span class="stat-icon-badge icon-violet" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2"/></svg>
+            </span>
+          </div>
+          <div id="statCompletedCount" class="stat-value" style="color: var(--accent)">0</div>
+          <div class="stat-card-footer">View Results &amp; Feedback &rarr;</div>
+        </div>
+      </div>
+
+      <!-- Compact Workspace Highlights Card on Home (no stacking of full pages) -->
+      <div class="section-block">
+        <div class="section-header-row">
+          <div>
+            <span class="section-pill emerald-pill">Quick Hub</span>
+            <h3 class="section-title">Jump Straight to Your Workspace</h3>
+          </div>
+        </div>
+        <div id="homeQuickHubCards" class="cards-grid"></div>
+      </div>
+    </div>
+
+    <!-- Right Progress & Deadlines Rail -->
+    <aside class="workspace-right-rail" aria-label="Progress and Milestones">
+      <div class="rail-card">
+        <div class="rail-card-header">
+          <h4 class="rail-card-title">Placement Journey</h4>
+          <span class="chip emerald" id="railOpenCountChip">Live</span>
+        </div>
+        <div id="candQuestStepper" class="quest-stepper-row"></div>
+        <p id="candQuestSummaryText" style="font-size: 12px; color: var(--text-muted); text-align: center; line-height: 1.45">
+          Complete steps in order to unlock and finish your AI interview.
+        </p>
+      </div>
+
+      <div class="rail-cta-banner">
+        <h4 id="railActionBannerTitle">Ready for your next interview?</h4>
+        <p id="railActionBannerDesc">Check open roles or jump into an approved interview slot.</p>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px">
+          <button type="button" id="railPrimaryActionBtn" class="btn btn-primary btn-sm">Explore Roles</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-cand-route-jump="results">Results &rarr;</button>
+        </div>
+      </div>
+
+      <div class="rail-card">
+        <div class="rail-card-header">
+          <h4 class="rail-card-title">Cycle Deadlines &amp; Slots</h4>
+        </div>
+        <div id="candDeadlinesRailList" style="display: flex; flex-direction: column; gap: 8px"></div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<!-- ===================================================================
+     CANDIDATE ROUTE 2: MY APPLICATIONS (#/candidate/applications)
+     =================================================================== -->
+<section id="candidateApplicationsView" class="view-section" style="display: none">
+  <div id="candidateApplicationsSection" class="section-block">
+    <div class="section-header-row" style="margin-bottom: 6px">
+      <div>
+        <span class="section-pill emerald-pill">My Applications</span>
+        <h3 class="section-title">Submitted Applications &amp; Interview Links</h3>
+        <p class="section-desc">Track approval status, interview passes, and launch verified interviews.</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" data-cand-route-jump="open-roles">
+        Browse Open Roles &rarr;
+      </button>
+    </div>
+    <div class="nx-underline-tabs-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: none; padding-bottom: 4px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <label for="appStatusFilterSelect" style="font-size: 12px; font-weight: 600; color: var(--text-muted)">Status Filter:</label>
+        <select id="appStatusFilterSelect" class="voice-select" aria-label="Filter applications by status">
+          <option value="ALL">All Applications</option>
+          <option value="APPROVED">Approved</option>
+          <option value="PENDING">Pending &amp; Re-Verification</option>
+          <option value="COMPLETED">Completed</option>
+        </select>
+      </div>
+    </div>
+    <div id="candidateApplicationsGrid" class="cards-grid"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     CANDIDATE ROUTE 3: OPEN ROLES (#/candidate/open-roles)
+     =================================================================== -->
+<section id="candidateOpenRolesView" class="view-section" style="display: none">
+  <div id="openRolesCatalogSection" class="section-block">
+    <div class="section-header-row" style="margin-bottom: 6px">
+      <div>
+        <span class="section-pill">Open Roles</span>
+        <h3 class="section-title">Available Roles to Apply</h3>
+        <p class="section-desc">Filter by category or skill and preview assessment details before applying.</p>
+      </div>
+    </div>
+    <div class="nx-underline-tabs-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: none; padding-bottom: 4px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <label for="openRolesCategorySelect" style="font-size: 12px; font-weight: 600; color: var(--text-muted)">Category:</label>
+        <select id="openRolesCategorySelect" class="voice-select" aria-label="Filter open roles by category">
+          <option value="ALL">All Roles</option>
+        </select>
+      </div>
+      <input type="search" id="candidateRoleSearchInput" class="nx-search-input" placeholder="Filter roles or skills..." aria-label="Filter open roles" />
+    </div>
+    <div id="openRolesCatalogGrid" class="cards-grid"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     CANDIDATE ROUTE 4: EMAIL INBOX (#/candidate/inbox)
+     =================================================================== -->
+<section id="candidateInboxView" class="view-section" style="display: none">
+  <div id="candidateNotificationsSection" class="section-block">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill emerald-pill">Inbox &amp; Status Updates</span>
+        <h3 class="section-title">Email Notifications &amp; Previews</h3>
+        <p class="section-desc" style="margin-top: 2px">
+          Every application confirmation, approval, interview deadline, and result notice sent to your application email can be previewed here.
+        </p>
+      </div>
+      <button type="button" id="refreshCandidateNotificationsBtn" class="btn btn-secondary btn-sm">
+        Refresh
+      </button>
+    </div>
+    <div class="nx-list-table-head" aria-hidden="true">
+      <span>Category</span>
+      <span>Subject &amp; Recipient</span>
+      <span>Status</span>
+      <span>Action</span>
+    </div>
+    <div id="candidateNotificationsList" class="hash-audit-list inbox-list-frame"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     CANDIDATE ROUTE 2: INTERVIEW STUDIO (#/candidate/interview)
+     =================================================================== -->
+<section id="interviewStudioView" class="view-section" style="display: none">
+  <div id="studioNoActiveCourseNotice" class="section-block" style="display: none; text-align: center; padding: 44px 24px">
+    <h3 style="font-size: 19px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.02em">No Active Interview Selected</h3>
+    <p style="font-size: 13.5px; color: var(--text-muted); max-width: 440px; margin: 0 auto">
+      Select an approved role from your Roles workspace to start your proctored technical interview.
+    </p>
+    <button type="button" id="goHomeFromIdleStudioBtn" class="btn btn-primary" style="margin-top: 18px">
+      Browse Roles
+    </button>
+  </div>
+
+  <!-- 3-Step Pre-Interview Gate -->
+  <div id="preInterviewOnboardingSlides" class="onboarding-slides-card" style="display: none">
+    <div class="slides-progress-bar">
+      <span id="slidePill1" class="slide-pill active"></span>
+      <span id="slidePill2" class="slide-pill"></span>
+      <span id="slidePill3" class="slide-pill"></span>
+    </div>
+
+    <!-- STEP 1: Voice Selection -> Camera, Microphone & Identity Check -->
+    <div id="onboardingSlide1" class="onboarding-slide-pane">
+      <span class="section-pill emerald-pill">Step 1 of 3 &bull; Voice &amp; Identity Gate</span>
+      <h3 class="slide-heading">Choose Voice &amp; Verify Identity</h3>
+      <p class="slide-sub">
+        Select your interviewer voice, then grant camera and microphone permissions to verify your identity (up to 5 attempts).
+      </p>
+
+      <div class="onboarding-voice-box">
+        <div class="voice-box-title">
+          1. Interviewer Voice Persona (locked for this session)
+        </div>
+        <div style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap">
+          <select id="onboardingVoiceSelect" class="voice-select" aria-label="Onboarding Interviewer Voice">
+            <option value="aria_female">Aria (Woman 1 &bull; Natural Warm)</option>
+            <option value="elena_female">Elena (Woman 2 &bull; Crisp Executive)</option>
+            <option value="marcus_male">Marcus (Man 1 &bull; Confident Baritone)</option>
+            <option value="arjun_male">Arjun (Man 2 &bull; Deep Tech Lead)</option>
+          </select>
+          <button type="button" id="onboardingPreviewVoiceBtn" class="btn btn-secondary btn-sm">
+            Sample Voice
+          </button>
+        </div>
+      </div>
+
+      <div class="biometric-gate-label">
+        2. Live Camera &amp; Face Match (5 Trials Available)
+      </div>
+
+      <div class="slide2-media-grid">
+        <div class="media-preview-box">
+          <span class="mini-label">APPLICATION PHOTO</span>
+          <img id="slide2RefPhotoPreview" src="" alt="Application Photo" class="ref-photo-large" />
+        </div>
+        <div class="media-preview-box">
+          <span class="mini-label">LIVE CAMERA</span>
+          <canvas id="onboardingLiveCameraCanvas" width="240" height="160" class="live-cam-canvas"></canvas>
+          <video id="onboardingWebcamPreview" autoplay playsinline muted style="display: none"></video>
+        </div>
+      </div>
+
+      <p id="permGateStatusText" class="perm-status-text">
+        Choose your voice above, then click "Allow Camera &amp; Verify Face" below.
+      </p>
+
+      <div class="slide-actions-row">
+        <button type="button" id="grantCamMicBtn" class="btn btn-emerald">
+          Allow Camera &amp; Verify Face
+        </button>
+        <button type="button" id="slide1ToSlide2Btn" class="btn btn-primary" disabled>
+          Continue
+        </button>
+        <button type="button" id="routeToHumanReviewBtn" class="btn btn-danger btn-sm" style="display: none">
+          Request Admin Review
+        </button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Fullscreen Lockdown & Rules -->
+    <div id="onboardingSlide2" class="onboarding-slide-pane" style="display: none">
+      <span class="section-pill">Step 2 of 3 &bull; Fullscreen &amp; Assessment Rules</span>
+      <h3 class="slide-heading">Ready to Start Interview</h3>
+      <div class="rules-checklist-box">
+        <div class="rule-item">
+          <strong>Single Attempt Only</strong>
+          <span>You may complete this role's interview only once.</span>
+        </div>
+        <div class="rule-item">
+          <strong>Interactive Adaptive Session (Max 10:00)</strong>
+          <span>Responses are evaluated live by the AI interviewer, which asks contextual follow-ups based on your answers.</span>
+        </div>
+        <div class="rule-item">
+          <strong>Hands-Free Voice Commands</strong>
+          <span>Say <em>"Repeat question"</em>, <em>"Clarify"</em>, or <em>"That's my answer"</em> naturally anytime.</span>
+        </div>
+        <div class="rule-item">
+          <strong>Tab &amp; Fullscreen Lock</strong>
+          <span>Exiting fullscreen or switching tabs adds a security strike (maximum 5 strikes before automatic termination).</span>
+        </div>
+        <div class="rule-item">
+          <strong>Continuous Biometric Proctoring</strong>
+          <span>Covering the camera, leaving the frame, secondary faces, or phones for 1 continuous minute auto-submits and flags the attempt.</span>
+        </div>
+      </div>
+
+      <button type="button" id="startAssignmentFetchQuestionsBtn" class="btn btn-primary btn-lg">
+        Start Assignment
+      </button>
+    </div>
+
+    <!-- STEP 3: Interview Session Initialization Loader -->
+    <div id="onboardingSlide3" class="onboarding-slide-pane" style="display: none">
+      <span class="section-pill">Step 3 of 3 &bull; Initializing Session</span>
+      <div id="llmSpinnerIcon" class="llm-loader-spinner"></div>
+      <h3 id="llmLoaderStepText" class="slide-heading">
+        Connecting to interview server &mdash; please wait...
+      </h3>
+      <p id="llmLoaderSubText" class="slide-sub">
+        Preparing your interview session and personalized questions.
+      </p>
+
+      <div class="ui-progress-wrapper">
+        <div class="ui-progress-labels">
+          <span id="llmProgressStageLabel">Connecting to server...</span>
+          <strong id="llmProgressPercentText">0%</strong>
+        </div>
+        <div class="ui-progress-track">
+          <div id="llmProgressBarFill" class="ui-progress-fill" style="width: 0%"></div>
+        </div>
+        <div id="llmProgressTimeSub" class="ui-progress-sub">
+          Estimated time remaining: ~3 seconds
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Question & Coding Stage -->
+  <div id="liveQuestionStage" class="live-stage-wrapper" style="display: none">
+    <div class="overall-exam-progress-card">
+      <div class="ui-progress-labels">
+        <span id="overallExamProgressTitle">Adaptive Interview Session</span>
+        <strong id="overallExamProgressPct">Question 1</strong>
+      </div>
+      <div class="ui-progress-track" style="height: 6px">
+        <div id="overallExamProgressFill" class="ui-progress-fill" style="width: 15%"></div>
+      </div>
+    </div>
+
+    <div class="proctoring-hud-bar">
+      <div class="hud-photo-cam-pair">
+        <div class="hud-frame-item">
+          <span class="hud-frame-tag">REGISTERED</span>
+          <img id="hudReferencePhotoImg" src="" alt="Registered Photo" class="hud-cam-thumb" />
+        </div>
+        <div class="hud-frame-item hud-camera-dock-slot" id="hudCameraDockSlot">
+          <span class="hud-frame-tag">LIVE CAMERA</span>
+          <div class="hud-dock-placeholder" id="hudCameraDockPlaceholder" style="display: none">
+            <span>Floating</span>
+          </div>
+          <div
+            id="hudLiveCameraWrapper"
+            class="hud-live-camera-wrapper"
+            role="button"
+            tabindex="0"
+            title="Click to expand &amp; drag camera window"
+          >
+            <div id="hudFloatingCamHeader" class="floating-cam-header" style="display: none">
+              <span id="hudFloatingCamBadge" class="floating-cam-title">Live Camera &bull; Drag</span>
+              <button
+                type="button"
+                id="hudMinimizeCamBtn"
+                class="floating-cam-min-btn"
+                title="Minimize back to top bar"
+                aria-label="Minimize camera window"
+              >
+                &minus;
+              </button>
+            </div>
+            <canvas id="hudLiveCameraCanvas" width="320" height="240" class="hud-cam-thumb"></canvas>
+            <span id="hudExpandCamBadge" class="hud-cam-expand-hint" title="Expand camera window">&#x2922;</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-metrics-cluster">
+        <div class="hud-title-row">
+          <span class="hud-mini-label">PROCTORING &amp; SESSION CLOCK</span>
+          <span id="fullscreenStatusBadge" class="proctor-chip ok">Fullscreen Active</span>
+        </div>
+        <div class="hud-chips-row">
+          <span id="hudFaceStatusChip" class="proctor-chip ok">Scanning Face...</span>
+          <span id="hudTabStrikeChip" class="proctor-chip info">Security Strikes: 0 / 5</span>
+          <span id="hudViolationTimerChip" class="proctor-chip ok">Violation Timer: 00:00 / 01:00</span>
+          <span id="globalInterviewTimerChip" class="proctor-chip info">Interview Clock: 10:00</span>
+        </div>
+      </div>
+
+      <div class="hud-voice-controls">
+        <button type="button" id="reEnterFullscreenBtn" class="btn btn-secondary btn-sm">
+          Fullscreen
+        </button>
+      </div>
+    </div>
+
+    <div id="proctorAlertModal" class="proctor-alert-popup" style="display: none">
+      <span id="proctorAlertText"></span>
+    </div>
+
+    <!-- Spoken Question Stage Card -->
+    <div id="spokenQuestionStageCard" class="interview-stage-card">
+      <div class="bot-centerpiece">
+        <!-- Refined Studio Acoustic Presence Visualizer (Retains #botFigure & speaking/listening classes) -->
+        <div id="botFigure" class="cute-bot speaking" aria-hidden="true">
+          <div class="acoustic-ring ring-outer"></div>
+          <div class="acoustic-ring ring-mid"></div>
+          <div class="acoustic-core">
+            <div class="acoustic-bars">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+        </div>
+        <div id="botPersonaLabel" class="bot-persona-label">Interviewer: Aria (Woman 1)</div>
+        <div id="botLiveBadge" class="bot-status-pill speaking">
+          <span id="botLiveBadgeText">Reading Question (Timer Paused)</span>
+        </div>
+      </div>
+
+      <div class="question-meta-bar">
+        <div class="progress-dots-group">
+          <span id="questionProgressLabel" class="q-progress-text">Question 1</span>
+          <div id="stepDotsContainer" class="step-dots"></div>
+        </div>
+
+        <div class="timer-cluster">
+          <div id="turnPhaseIndicatorBadge" class="phase-indicator-badge bot-phase">
+            Interviewer Speaking
+          </div>
+          <div id="questionTimerBadge" class="timer-pill paused">
+            <span id="questionTimerPrefix">Turn Timer:</span>
+            <strong id="questionTimerText">01:45</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="timer-bar-track">
+        <div id="timerProgressFill" class="timer-bar-fill"></div>
+      </div>
+
+      <div class="question-display-box">
+        <span id="questionCategoryChip" class="section-pill">Topic</span>
+        <h2 id="questionMainHeading" class="question-heading-text">Loading question...</h2>
+        <div id="botReadingProgressNotice" class="bot-reading-notice">
+          <span>Listening to interviewer &mdash; your turn timer starts automatically when speaking finishes.</span>
+        </div>
+      </div>
+
+      <div id="botFeedbackBanner" class="bot-feedback-banner" style="display: none"></div>
+
+      <div class="conversational-hint">
+        Speak naturally. Say <em>"Repeat question"</em>, <em>"Clarify"</em>, <em>"Skip question"</em>, or finish with <em>"That's my answer"</em>.
+      </div>
+
+      <div class="transcript-capture-box">
+        <div class="transcript-header-row">
+          <div class="mic-state-cluster">
+            <span id="micPulseDot" class="mic-dot paused"></span>
+            <span id="micStatusLabel" class="mic-status-text">Waiting for interviewer...</span>
+          </div>
+          <span class="voice-only-lock-chip">Live Voice + Text Fallback</span>
+        </div>
+
+        <canvas id="waveformCanvas" width="760" height="42" class="waveform-canvas"></canvas>
+
+        <textarea
+          id="liveTranscriptInput"
+          class="readonly-transcript-area"
+          placeholder="Speak into your microphone (or type here if mic unavailable)..."
+        ></textarea>
+      </div>
+
+      <div class="stage-footer-bar">
+        <span class="stage-footer-hint">Adaptive AI tracks context continuously &mdash; your opening introduction is an unscored warm-up.</span>
+        <div style="display: flex; gap: 10px">
+          <button type="button" id="saveNextBtn" class="btn btn-emerald">
+            Submit Answer
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Optional Timed Coding Assessment Stage Card -->
+    <div id="codingAssessmentStageCard" class="interview-stage-card" style="display: none">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px">
+        <div>
+          <span class="section-pill emerald-pill">Coding Assessment</span>
+          <h3 id="codingProblemTitle" style="font-size: 18px; font-weight: 700; margin-top: 4px">Coding Problem</h3>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <select id="codingLanguageSelect" class="voice-select">
+            <option value="python">Python 3</option>
+            <option value="javascript">JavaScript (Node.js)</option>
+            <option value="java">Java</option>
+            <option value="cpp">C++</option>
+          </select>
+          <button type="button" id="runCodingTestsBtn" class="btn btn-secondary">
+            Run Sample Tests
+          </button>
+          <button type="button" id="submitCodingFinalBtn" class="btn btn-emerald">
+            Submit Code &amp; Finish
+          </button>
+        </div>
+      </div>
+
+      <p id="codingProblemPrompt" style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px"></p>
+
+      <textarea
+        id="codingEditorTextarea"
+        rows="10"
+        class="coding-editor-textarea"
+        placeholder="Write your solution here..."
+      ></textarea>
+
+      <div id="codingTestOutputBox" class="hash-audit-item" style="margin-top: 10px; display: none"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     CANDIDATE ROUTE 3: RESULTS (#/candidate/results)
+     =================================================================== -->
+<section id="pastResultsView" class="view-section" style="display: none">
+  <div class="section-block">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill">Evaluation Reports</span>
+        <h3 class="section-title">Interview Submissions &amp; Results</h3>
+        <p class="section-desc">
+          Results are published automatically once the role's scheduled interview deadline concludes.
+        </p>
+      </div>
+      <button type="button" id="resultsViewInboxBtn" class="btn btn-secondary btn-sm">
+        Email Notifications
+      </button>
+    </div>
+    <div id="pastTestsListContainer" class="cards-grid"></div>
+    <div id="selectedTestResultDetail" style="margin-top: 18px"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     CANDIDATE ROUTE 4: PROFILE (#/candidate/profile)
+     =================================================================== -->
+<section id="profileAccountView" class="view-section" style="display: none">
+  <div class="section-block">
+    <div class="profile-header-card">
+      <div class="profile-avatar-cluster">
+        <div id="profileInitialsAvatar" class="profile-avatar-lg chooser-avatar" style="font-size: 22px">
+          CA
+        </div>
+        <div>
+          <h3 id="profileDisplayName" style="font-size: 20px; font-weight: 700; letter-spacing: -0.02em">
+            Candidate Name
+          </h3>
+          <p id="profileDisplayEmail" style="font-size: 13px; color: var(--text-muted); margin-top: 2px"></p>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap">
+            <label for="profilePhotoUploadInput" class="btn btn-secondary btn-sm" style="cursor: pointer">
+              Upload Profile Photo
+            </label>
+            <input type="file" id="profilePhotoUploadInput" accept="image/*" style="display: none" />
+          </div>
+        </div>
+      </div>
+      <button type="button" id="profileLogoutBtn" class="btn btn-danger">
+        Sign Out
+      </button>
+    </div>
+
+    <form id="profileForm" class="form-grid-2" style="margin-top: 18px">
+      <div class="form-group">
+        <label for="profFullName">Full Name</label>
+        <input type="text" id="profFullName" placeholder="Enter your full name" required />
+      </div>
+      <div class="form-group">
+        <label for="profEmail">Email Address</label>
+        <input type="email" id="profEmail" placeholder="Enter your email address" />
+      </div>
+      <div class="form-group">
+        <label for="profMobile">Mobile Number</label>
+        <input type="tel" id="profMobile" placeholder="+91 98765 43210" />
+      </div>
+      <div class="form-group">
+        <label for="profAddress">Residential Address</label>
+        <input type="text" id="profAddress" placeholder="Street, City, State, PIN" />
+      </div>
+      <div class="form-group">
+        <label for="profCollege">College / University</label>
+        <input type="text" id="profCollege" placeholder="e.g. National Institute of Technology" />
+      </div>
+      <div class="form-group">
+        <label for="profBranch">Degree &amp; Branch</label>
+        <input type="text" id="profBranch" placeholder="e.g. B.Tech Computer Science" />
+      </div>
+      <div class="form-group">
+        <label for="profGradYear">Graduation Year</label>
+        <input type="text" id="profGradYear" placeholder="2026" />
+      </div>
+      <div class="form-group">
+        <label for="profSkills">Technical Skills</label>
+        <input type="text" id="profSkills" placeholder="Python, SQL, React" />
+      </div>
+      <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end">
+        <button type="submit" id="saveProfileBtn" class="btn btn-primary">
+          Save Profile
+        </button>
+      </div>
+    </form>
+
+    <!-- Candidate Account Danger Zone -->
+    <div class="danger-zone-box">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px">
+        <div>
+          <h4 style="font-size: 14.5px; font-weight: 700; color: var(--danger); margin: 0">
+            Delete Candidate Account &amp; Data
+          </h4>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 4px; max-width: 580px; line-height: 1.5">
+            Permanently delete your profile, submitted job applications, interview videos, evaluation scores, and results from the database.
+          </p>
+        </div>
+        <button type="button" id="openDeleteAccountConfirmBtn" class="btn btn-danger">
+          Delete Account
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     CANDIDATE ROUTE 7: SETTINGS (#/candidate/settings)
+     Centralized Appearance, Layout & Device Privacy Settings
+     =================================================================== -->
+<section id="candidateSettingsView" class="view-section" style="display: none">
+  <div class="section-block">
+    <span class="section-pill">Preferences</span>
+    <h3 class="section-title">Workspace &amp; Account Settings</h3>
+    <p class="section-desc">
+      Customize appearance theme, navigation sidebar layout, and saved device sign-in preferences.
+    </p>
+
+    <div class="settings-cards-grid">
+      <div class="settings-panel-card">
+        <strong style="font-size: 14.5px">Appearance Theme</strong>
+        <p style="font-size: 12.5px; color: var(--text-muted)">
+          Applies consistently across all dashboards, artwork, code views, and popups.
+        </p>
+        <div class="theme-choice-grid">
+          <button type="button" class="theme-choice-card" id="candThemeLightCard" data-set-theme="light">
+            <strong>Light Mode</strong>
+            <span style="font-size: 11.5px; color: var(--text-muted)">Bright expressive canvas</span>
+          </button>
+          <button type="button" class="theme-choice-card" id="candThemeDarkCard" data-set-theme="dark">
+            <strong>Dark Mode</strong>
+            <span style="font-size: 11.5px; color: var(--text-muted)">Low-glare midnight theme</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="settings-panel-card">
+        <strong style="font-size: 14.5px">Navigation &amp; Device Session</strong>
+        <div class="settings-toggle-row">
+          <div>
+            <div style="font-size: 13px; font-weight: 600">Compact Sidebar Mode</div>
+            <div style="font-size: 11.5px; color: var(--text-muted)">Collapse sidebar into icon rail</div>
+          </div>
+          <input type="checkbox" id="candSettingsSidebarToggle" class="auth-remember-checkbox" />
+        </div>
+        <div class="settings-toggle-row">
+          <div>
+            <div style="font-size: 13px; font-weight: 600">Remember Me on This Site</div>
+            <div style="font-size: 11.5px; color: var(--text-muted)">Keep signed in after closing browser</div>
+          </div>
+          <input type="checkbox" id="candSettingsRememberToggle" class="auth-remember-checkbox" />
+        </div>
+        <button type="button" id="candClearDeviceAccountsBtn" class="btn btn-secondary btn-sm" style="align-self: flex-start">
+          Forget Saved Quick Accounts on This Device
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
