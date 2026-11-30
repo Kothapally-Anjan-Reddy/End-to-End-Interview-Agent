@@ -242,15 +242,30 @@ function wireGlobalShellEvents() {
     }
   });
 
+  const dismissModalBackdrop = (backdropEl) => {
+    if (!(backdropEl instanceof HTMLElement)) return;
+    if (backdropEl.id === "proctorStrikeOverlayModal" || backdropEl.id === "onboardingSpotlightLayer") return;
+    const closeBtn = backdropEl.querySelector(".modal-close-x");
+    if (closeBtn instanceof HTMLElement) {
+      closeBtn.click();
+    } else {
+      backdropEl.style.display = "none";
+    }
+  };
+
   document.addEventListener("click", (e) => {
-    if (profilePopover && profilePopover.style.display === "block" && !e.target.closest("#headerProfileAnchor")) {
+    const target = e.target;
+    if (profilePopover && profilePopover.style.display === "block" && !target.closest("#headerProfileAnchor")) {
       profilePopover.style.display = "none";
       profileBtn?.setAttribute("aria-expanded", "false");
     }
-    if (notifPopover && notifPopover.style.display === "flex" && !e.target.closest("#headerNotifAnchor")) {
+    if (notifPopover && notifPopover.style.display === "flex" && !target.closest("#headerNotifAnchor")) {
       notifPopover.style.display = "none";
       notifBtn?.setAttribute("aria-expanded", "false");
       appState.isNotifPopoverOpen = false;
+    }
+    if (target instanceof HTMLElement && target.classList.contains("modal-backdrop")) {
+      dismissModalBackdrop(target);
     }
   });
 
@@ -264,6 +279,19 @@ function wireGlobalShellEvents() {
         notifPopover.style.display = "none";
         notifBtn?.setAttribute("aria-expanded", "false");
         appState.isNotifPopoverOpen = false;
+      }
+      const openBackdrops = Array.from(document.querySelectorAll(".modal-backdrop")).filter(
+        (el) =>
+          el.id !== "proctorStrikeOverlayModal" &&
+          el.id !== "onboardingSpotlightLayer" &&
+          el.style.display !== "none" &&
+          getComputedStyle(el).display !== "none"
+      );
+      if (openBackdrops.length > 0) {
+        openBackdrops.sort(
+          (a, b) => (parseInt(getComputedStyle(b).zIndex || "0", 10) || 0) - (parseInt(getComputedStyle(a).zIndex || "0", 10) || 0)
+        );
+        dismissModalBackdrop(openBackdrops[0]);
       }
     }
   });

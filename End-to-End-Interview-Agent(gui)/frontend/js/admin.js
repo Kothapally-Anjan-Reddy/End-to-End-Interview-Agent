@@ -2277,7 +2277,17 @@ export async function openAdminStorageManagerModal() {
 
 export function closeAdminStorageManagerModal() {
   const modal = document.getElementById("adminStorageModalBackdrop");
-  if (modal) modal.style.display = "none";
+  if (modal) {
+    modal.querySelectorAll("video, audio").forEach((m) => {
+      try {
+        m.pause();
+        m.currentTime = 0;
+        m.removeAttribute("src");
+        m.load();
+      } catch {}
+    });
+    modal.style.display = "none";
+  }
   renderAdminDashboardView();
 }
 
