@@ -47,7 +47,26 @@ python server.py
 ```
 Open **`http://localhost:3000`** (or the custom `PORT` in `.env`).
 
-> `package.json` also includes `npm start` (`python server.py`) and `npm run dev` (`uvicorn` hot-reload). Static HTML/CSS/JS modules are served directly by FastAPI with zero frontend bundling.
+> **Fast Split Local Mode (Independent Frontend & Backend Control):**
+> To restart or stop `server.py` cleanly without interrupting the frontend:
+> - Terminal 1 (Backend API on `:3000`): `npm run backend` *(or `python server.py`)*
+> - Terminal 2 (Static Frontend on `:5173`): `npm run frontend` *(auto-routes `/api/*` requests to `http://localhost:3000` via `runtime-config.js`)*
+> - Hot reload when editing Python files: `npm run dev` *(or set `UVICORN_RELOAD=true` in `.env`)*.
+
+---
+
+## External Database Setup (Recommended for Deployment)
+
+| Database Provider | Free Storage Limit | Idle / Pause Behavior | Notes |
+| :--- | :--- | :--- | :--- |
+| **Neon (PostgreSQL) — Recommended** | **1 GB per project** (`100` CU-hrs/mo) | Scales to zero after 5 min idle; **no 7-day freeze** | Fast wake-up (`_run_pg` auto-reconnects transparently); set `MAX_STORAGE_MB=1024`. |
+| **Supabase (PostgreSQL)** | **500 MB database** (+ 1 GB file bucket) | Free projects **pause after 1 week** of inactivity | Works seamlessly with `schema.sql`; set `MAX_STORAGE_MB=500`. |
+| **Local SQLite (Default Offline)** | Local disk (`institute_ai_interview.db`) | Always ready (`< 5 ms` boot) | Leave `DATABASE_URL=` blank in `.env` during local development. |
+
+### How to Connect Neon PostgreSQL in 3 Steps
+1. Create a free project on [Neon](https://neon.tech) and copy your **Connection string** (`postgresql://user:password@ep-....neon.tech/neondb?sslmode=require`).
+2. Paste it into `.env` (or your Render/Railway environment variables) as `DATABASE_URL=...`.
+3. Boot `python server.py` — tables (`schema.sql` + `portal_kv_store` + `interview_videos`) auto-initialize automatically and seed the 10 roles on first boot.
 
 ---
 
@@ -104,9 +123,9 @@ Candidates see clear instructions inside **Open Roles**, the **Interview Studio*
 ---
 
 ## Deploying Split Frontend + Python Backend
-1. Host `server.py` + `models/*.tflite` + `requirements.txt` on any Python container host (**Render**, **Railway**, **Koyeb**, **Hugging Face Spaces**, etc.) with `PORTAL_OPERATION_MODE=automatic`, `DATABASE_URL` (e.g., **Neon** or **Supabase PostgreSQL**), and your `GEMINI_API_KEY` + email secrets.
-2. Either let FastAPI serve `frontend/` from the same domain, OR deploy `frontend/` separately to Vercel/Netlify/Cloudflare Pages and set `API_BASE_URL` inside [`frontend/js/runtime-config.js`](./frontend/js/runtime-config.js) to your backend HTTPS URL.
-3. For manual recruiter-controlled drives, keep a local download configured with `PORTAL_OPERATION_MODE=manual` so public visitors never see or access Administrator tools.
+1. Host `server.py` + `models/*.tflite` + `requirements.txt` on a Python container host (**Render**, **Railway**, **Koyeb**, or **Hugging Face Spaces**) with `PORTAL_OPERATION_MODE=automatic`, your **Neon** `DATABASE_URL`, and `GEMINI_API_KEY` + email secrets.
+2. Either let FastAPI serve `frontend/` from the same origin, OR deploy `frontend/` to **Cloudflare Pages / Vercel / Netlify** for sub-100ms static CDN delivery and set `window.PORTAL_API_BASE` inside [`frontend/js/runtime-config.js`](./frontend/js/runtime-config.js) to your backend HTTPS URL.
+3. For manual recruiter-controlled drives, keep a local copy configured with `PORTAL_OPERATION_MODE=manual` so public visitors never see or access Administrator tools.
 
 ---
 

@@ -78,10 +78,7 @@ GEMINI_API_KEYS: List[str] = load_gemini_api_keys()
 GEMINI_API_KEY = GEMINI_API_KEYS[0] if GEMINI_API_KEYS else ""
 GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5432/institute_ai_interview"
-).strip()
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@institute.edu.in").strip()
@@ -90,6 +87,7 @@ ADMIN_INITIAL_PASSWORD = os.getenv("ADMIN_INITIAL_PASSWORD", "Admin@2026").strip
 MAX_STORAGE_MB = int(os.getenv("MAX_STORAGE_MB", "1024"))
 STORAGE_WARN_THRESHOLD_PCT = int(os.getenv("STORAGE_WARN_THRESHOLD_PCT", "80"))
 PORT = int(os.getenv("PORT", "3000"))
+UVICORN_RELOAD = os.getenv("UVICORN_RELOAD", "false").strip().lower() in ("1", "true", "yes", "on")
 
 PORTAL_OPERATION_MODE = (
     "manual"

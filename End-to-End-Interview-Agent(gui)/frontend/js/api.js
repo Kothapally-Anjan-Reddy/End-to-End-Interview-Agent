@@ -6,12 +6,25 @@ import { STORAGE_KEY_V7, apiUrl } from "./config.js";
 import { appState, portalSyncBus } from "./state.js";
 import { computePbkdf2Sha256Hash, showToast } from "./utils.js";
 
+export async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
+  if (!url) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(500, Number(timeoutMs) || 4500));
+  try {
+    const { timeoutMs: _discard, ...fetchOpts } = options || {};
+    return await fetch(url, { ...fetchOpts, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function callBackendApi(endpointPath, options = {}) {
   try {
     const url = apiUrl(endpointPath);
     if (!url) return null;
-    const resp = await fetch(url, options);
-    return resp.ok ? await resp.json() : null;
+    const timeoutMs = Number(options?.timeoutMs) > 0 ? Number(options.timeoutMs) : 35000;
+    const resp = await fetchWithTimeout(url, options, timeoutMs);
+    return resp && resp.ok ? await resp.json() : null;
   } catch {
     return null;
   }
@@ -38,8 +51,8 @@ export async function initPortalDatabase() {
   let serverHadExplicitEmptyState = false;
   try {
     const [cfgResp, stResp] = await Promise.all([
-      fetch(apiUrl("/api/config")).catch(() => null),
-      fetch(apiUrl("/api/state")).catch(() => null)
+      fetchWithTimeout(apiUrl("/api/config"), {}, 4000).catch(() => null),
+      fetchWithTimeout(apiUrl("/api/state"), {}, 4500).catch(() => null)
     ]);
 
     if (cfgResp && cfgResp.ok) {
@@ -299,7 +312,10 @@ export async function syncPortalStateFromServerNow(onChangedCb = null) {
   if (appState.stateSyncInFlight) return false;
   appState.stateSyncInFlight = true;
   try {
-    const stData = await callBackendApi(`/api/state?_t=${Date.now()}`, { cache: "no-store" });
+    const stData = await callBackendApi(`/api/state?_t=${Date.now()}`, {
+      cache: "no-store",
+      timeoutMs: 4000
+    });
     if (stData && stData.state && stData.state.roles) {
       const incomingStr = JSON.stringify(stData.state);
       const currStr = JSON.stringify(appState.portalState);

@@ -15,6 +15,7 @@ import threading
 import zipfile
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Any, Dict
 from urllib.parse import quote
@@ -100,7 +101,13 @@ from src.stage1_2_pipeline import (
 )
 from src.vision_proctor import get_mediapipe_detector, verify_live_camera_frame
 
-app = FastAPI(title="Institute AI Interview & Placement Portal (Modular v8)")
+@asynccontextmanager
+async def _portal_lifespan(_app: FastAPI):
+    threading.Thread(target=get_mediapipe_detector, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="Institute AI Interview & Placement Portal (Modular v8)", lifespan=_portal_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -1231,14 +1238,15 @@ async def serve_static_fallback(filename: str):
 
 
 init_database()
-get_mediapipe_detector()
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(
-        "server:app",
-        host="0.0.0.0",
-        port=PORT,
-        reload=True,
-        reload_includes=["*.py", "frontend/**/*.html", "frontend/**/*.js", "frontend/**/*.css", ".env"],
-    )
+    run_kwargs = {
+        "host": "0.0.0.0",
+        "port": PORT,
+        "reload": cfg.UVICORN_RELOAD,
+        "timeout_graceful_shutdown": 1,
+    }
+    if cfg.UVICORN_RELOAD:
+        run_kwargs["reload_includes"] = ["*.py", "frontend/**/*.html", "frontend/**/*.js", "frontend/**/*.css", ".env"]
+    uvicorn.run("server:app", **run_kwargs)

@@ -77,7 +77,7 @@ import {
   showToast
 } from "./utils.js";
 
-const PARTIAL_VERSION = "20261130_14";
+const PARTIAL_VERSION = "20261130_15";
 
 async function mountHtmlPartials() {
   const viewsMount = document.getElementById("appViewsMount");
@@ -93,7 +93,7 @@ async function mountHtmlPartials() {
 
   const [authHtml, candHtml, adminHtml, modalsHtml] = await Promise.all(
     partialUrls.map((url) =>
-      fetch(url, { cache: "no-store" })
+      fetch(url)
         .then((r) => (r.ok ? r.text() : ""))
         .catch(() => "")
     )
@@ -369,7 +369,9 @@ function wireGlobalShellEvents() {
     }
   });
 
-  setInterval(performLiveStateSync, 1500);
+  setInterval(() => {
+    if (!document.hidden) performLiveStateSync();
+  }, 5000);
 
   let lastAccessWindowSig = "";
   if (appState.globalDeadlineTickerId) clearInterval(appState.globalDeadlineTickerId);
@@ -444,7 +446,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     syncSettingsControlsDom();
 
     hydrateCachedPortalState();
-    const hasRestoredSession = restorePortalAuthSession();
+    restorePortalAuthSession();
 
     wireGlobalShellEvents();
     wireAuthEvents();
@@ -452,9 +454,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     wireInterviewEvents();
     wireAdminEvents();
 
-    if (hasRestoredSession || appState.portalState) {
-      renderEntireApp();
-    }
+    // Render auth or cached workspace immediately instead of holding "Restoring..." while backend connects
+    renderEntireApp();
 
     await initPortalDatabase();
     restorePortalAuthSession();

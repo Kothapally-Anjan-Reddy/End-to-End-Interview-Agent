@@ -5,6 +5,7 @@ Connects to PostgreSQL automatically via DATABASE_URL (executing `schema.sql` an
 """
 
 import json
+import re
 import sqlite3
 import threading
 import urllib.parse
@@ -19,7 +20,7 @@ from src.config import BASE_DIR, DATABASE_URL, MAX_STORAGE_MB, MEDIA_RECORDINGS_
 pg_conn = None
 sqlite_conn = None
 active_db_engine = "sqlite_fallback"
-_db_lock = threading.Lock()
+_db_lock = threading.RLock()
 STORE_KEY = "MAIN_STATE_V8"
 
 
@@ -41,18 +42,72 @@ def _clear_generated_logs() -> None:
 
 
 def _safe_postgres_url(raw_url: str) -> str:
-    """Safely encodes special characters (like '@') in the password portion of Postgres URL."""
-    url = raw_url.split(" #")[0].strip()
-    if "://" not in url or "@" not in url:
+    """Normalize PostgreSQL URLs, percent-encoding special chars and enforcing SSL on cloud hosts."""
+    url = re.split(r"\s+#", (raw_url or "").strip(), maxsplit=1)[0].strip()
+    if "://" not in url:
         return url
     scheme, rest = url.split("://", 1)
-    userinfo, host_and_db = rest.rsplit("@", 1)
-    if ":" in userinfo:
-        user, pwd = userinfo.split(":", 1)
-        pwd_encoded = urllib.parse.quote(urllib.parse.unquote(pwd), safe="")
-        user_encoded = urllib.parse.quote(urllib.parse.unquote(user), safe="")
-        return f"{scheme}://{user_encoded}:{pwd_encoded}@{host_and_db}"
-    return url
+    if "@" in rest:
+        userinfo, host_and_rest = rest.rsplit("@", 1)
+        if ":" in userinfo:
+            user, pwd = userinfo.split(":", 1)
+            encoded_userinfo = (
+                f"{urllib.parse.quote(urllib.parse.unquote(user), safe='')}:"
+                f"{urllib.parse.quote(urllib.parse.unquote(pwd), safe='')}"
+            )
+            url = f"{scheme}://{encoded_userinfo}@{host_and_rest}"
+    parsed = urllib.parse.urlsplit(url)
+    hostname = (parsed.hostname or "").strip().lower()
+    raw_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+    clean_pairs = [
+        (k, v)
+        for (k, v) in raw_pairs
+        if k.lower() not in ("pgbouncer", "supa", "connection_limit")
+    ]
+    is_local = hostname in ("localhost", "127.0.0.1", "::1", "")
+    if not is_local and not any(k.lower() == "sslmode" for k, _ in clean_pairs):
+        clean_pairs.append(("sslmode", "require"))
+    new_query = urllib.parse.urlencode(clean_pairs)
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
+
+
+def _open_pg_connection():
+    import psycopg2
+    safe_url = _safe_postgres_url(DATABASE_URL or cfg.DATABASE_URL)
+    conn = psycopg2.connect(
+        safe_url,
+        connect_timeout=4,
+        keepalives=1,
+        keepalives_idle=25,
+        keepalives_interval=10,
+        keepalives_count=3,
+    )
+    conn.autocommit = True
+    return conn
+
+
+def _run_pg(op_fn):
+    """Execute a cursor operation against PostgreSQL with automatic reconnect on idle sleep drop."""
+    global pg_conn
+    with _db_lock:
+        last_err = None
+        for attempt in range(2):
+            try:
+                if pg_conn is None or getattr(pg_conn, "closed", 1) != 0:
+                    pg_conn = _open_pg_connection()
+                with pg_conn.cursor() as cur:
+                    return op_fn(cur)
+            except Exception as exc:
+                last_err = exc
+                try:
+                    if pg_conn is not None:
+                        pg_conn.close()
+                except Exception:
+                    pass
+                pg_conn = None
+                if attempt == 0:
+                    continue
+                raise last_err
 
 
 def _sync_relational_tables_pg(cur, state_dict: Dict[str, Any]) -> None:
@@ -266,10 +321,7 @@ def init_database():
     global pg_conn, sqlite_conn, active_db_engine
     if DATABASE_URL.startswith("postgres"):
         try:
-            import psycopg2
-            safe_url = _safe_postgres_url(DATABASE_URL)
-            pg_conn = psycopg2.connect(safe_url)
-            pg_conn.autocommit = True
+            pg_conn = _open_pg_connection()
             with pg_conn.cursor() as cur:
                 cur.execute(
                     """
@@ -368,12 +420,13 @@ def init_database():
 def load_state_from_db() -> Optional[Dict[str, Any]]:
     with _db_lock:
         try:
-            if active_db_engine == "postgresql" and pg_conn:
-                with pg_conn.cursor() as cur:
+            if active_db_engine == "postgresql":
+                def _q(cur):
                     cur.execute("SELECT payload_json FROM portal_kv_store WHERE store_key = %s;", (STORE_KEY,))
-                    row = cur.fetchone()
-                    if row and row[0]:
-                        return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+                    return cur.fetchone()
+                row = _run_pg(_q)
+                if row and row[0]:
+                    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
             elif sqlite_conn:
                 cur = sqlite_conn.cursor()
                 cur.execute("SELECT payload_json FROM portal_kv_store WHERE store_key = ?;", (STORE_KEY,))
@@ -389,9 +442,36 @@ def _get_media_footprint_bytes_and_meta() -> Tuple[int, List[Dict[str, Any]]]:
     """Return total stored video bytes in DB + video metadata list (without binary bytes)."""
     total_bytes = 0
     rows: List[Dict[str, Any]] = []
-    try:
-        if active_db_engine == "postgresql" and pg_conn:
-            with pg_conn.cursor() as cur:
+    with _db_lock:
+        try:
+            if active_db_engine == "postgresql":
+                def _q(cur):
+                    cur.execute(
+                        """
+                        SELECT video_id, application_id, role_id, candidate_email, mime_type, duration_sec, byte_size, created_at
+                        FROM interview_videos
+                        ORDER BY created_at DESC;
+                        """
+                    )
+                    return cur.fetchall() or []
+                for r in _run_pg(_q):
+                    bsize = int(r[6] or 0)
+                    total_bytes += bsize
+                    rows.append({
+                        "videoId": r[0],
+                        "applicationId": r[1],
+                        "roleId": r[2],
+                        "candidateEmail": r[3] or "",
+                        "mimeType": r[4] or "video/webm",
+                        "durationSec": int(r[5] or 0),
+                        "byteSize": bsize,
+                        "sizeMb": round(bsize / (1024 * 1024), 3),
+                        "sizeKb": max(1, round(bsize / 1024)),
+                        "createdAt": r[7].isoformat() if hasattr(r[7], "isoformat") else str(r[7] or ""),
+                        "url": f"/api/media/video/{r[0]}",
+                    })
+            elif sqlite_conn:
+                cur = sqlite_conn.cursor()
                 cur.execute(
                     """
                     SELECT video_id, application_id, role_id, candidate_email, mime_type, duration_sec, byte_size, created_at
@@ -412,36 +492,11 @@ def _get_media_footprint_bytes_and_meta() -> Tuple[int, List[Dict[str, Any]]]:
                         "byteSize": bsize,
                         "sizeMb": round(bsize / (1024 * 1024), 3),
                         "sizeKb": max(1, round(bsize / 1024)),
-                        "createdAt": r[7].isoformat() if hasattr(r[7], "isoformat") else str(r[7] or ""),
+                        "createdAt": str(r[7] or ""),
                         "url": f"/api/media/video/{r[0]}",
                     })
-        elif sqlite_conn:
-            cur = sqlite_conn.cursor()
-            cur.execute(
-                """
-                SELECT video_id, application_id, role_id, candidate_email, mime_type, duration_sec, byte_size, created_at
-                FROM interview_videos
-                ORDER BY created_at DESC;
-                """
-            )
-            for r in cur.fetchall() or []:
-                bsize = int(r[6] or 0)
-                total_bytes += bsize
-                rows.append({
-                    "videoId": r[0],
-                    "applicationId": r[1],
-                    "roleId": r[2],
-                    "candidateEmail": r[3] or "",
-                    "mimeType": r[4] or "video/webm",
-                    "durationSec": int(r[5] or 0),
-                    "byteSize": bsize,
-                    "sizeMb": round(bsize / (1024 * 1024), 3),
-                    "sizeKb": max(1, round(bsize / 1024)),
-                    "createdAt": str(r[7] or ""),
-                    "url": f"/api/media/video/{r[0]}",
-                })
-    except Exception as e:
-        print("[DB] Media metrics notice:", e)
+        except Exception as e:
+            print("[DB] Media metrics notice:", e)
     return total_bytes, rows
 
 
@@ -450,14 +505,21 @@ def compute_database_storage_metrics() -> Dict[str, Any]:
     with _db_lock:
         state_bytes = 0
         try:
-            if active_db_engine == "postgresql" and pg_conn:
-                with pg_conn.cursor() as cur:
-                    cur.execute("SELECT COALESCE(octet_length(payload_json::text), 0) FROM portal_kv_store WHERE store_key = %s;", (STORE_KEY,))
-                    r = cur.fetchone()
-                    state_bytes = int(r[0] or 0) if r else 0
+            if active_db_engine == "postgresql":
+                def _q(cur):
+                    cur.execute(
+                        "SELECT COALESCE(octet_length(payload_json::text), 0) FROM portal_kv_store WHERE store_key = %s;",
+                        (STORE_KEY,),
+                    )
+                    return cur.fetchone()
+                r = _run_pg(_q)
+                state_bytes = int(r[0] or 0) if r else 0
             elif sqlite_conn:
                 cur = sqlite_conn.cursor()
-                cur.execute("SELECT COALESCE(length(CAST(payload_json AS BLOB)), 0) FROM portal_kv_store WHERE store_key = ?;", (STORE_KEY,))
+                cur.execute(
+                    "SELECT COALESCE(length(CAST(payload_json AS BLOB)), 0) FROM portal_kv_store WHERE store_key = ?;",
+                    (STORE_KEY,),
+                )
                 r = cur.fetchone()
                 state_bytes = int(r[0] or 0) if r else 0
         except Exception:
@@ -496,8 +558,8 @@ def save_state_to_db(state_dict: Dict[str, Any]) -> float:
                 detail=f"Storage limit exceeded ({total_mb} MB > {max_mb} MB cap).",
             )
         try:
-            if active_db_engine == "postgresql" and pg_conn:
-                with pg_conn.cursor() as cur:
+            if active_db_engine == "postgresql":
+                def _q(cur):
                     cur.execute(
                         """
                         INSERT INTO portal_kv_store (store_key, payload_json, updated_at)
@@ -508,6 +570,7 @@ def save_state_to_db(state_dict: Dict[str, Any]) -> float:
                         (STORE_KEY, raw_json),
                     )
                     _sync_relational_tables_pg(cur, state_dict)
+                _run_pg(_q)
             elif sqlite_conn:
                 sqlite_conn.execute(
                     """
@@ -545,8 +608,8 @@ def save_interview_video_db(
                 status_code=413,
                 detail=f"Cannot store interview video ({round(byte_size / (1024*1024), 2)} MB): exceeds {max_mb} MB cap.",
             )
-        if active_db_engine == "postgresql" and pg_conn:
-            with pg_conn.cursor() as cur:
+        if active_db_engine == "postgresql":
+            def _q(cur):
                 cur.execute(
                     """
                     INSERT INTO interview_videos (video_id, application_id, role_id, candidate_email, mime_type, duration_sec, byte_size, video_bytes, created_at)
@@ -561,6 +624,7 @@ def save_interview_video_db(
                     """,
                     (video_id, application_id, role_id, candidate_email, mime_type, int(duration_sec), byte_size, raw_bytes),
                 )
+            _run_pg(_q)
         elif sqlite_conn:
             sqlite_conn.execute(
                 """
@@ -591,12 +655,13 @@ def save_interview_video_db(
 
 def get_interview_video_db(video_id: str) -> Optional[Tuple[str, bytes]]:
     with _db_lock:
-        if active_db_engine == "postgresql" and pg_conn:
-            with pg_conn.cursor() as cur:
+        if active_db_engine == "postgresql":
+            def _q(cur):
                 cur.execute("SELECT mime_type, video_bytes FROM interview_videos WHERE video_id = %s;", (video_id,))
-                row = cur.fetchone()
-                if row and row[1] is not None:
-                    return (row[0] or "video/webm", bytes(row[1]))
+                return cur.fetchone()
+            row = _run_pg(_q)
+            if row and row[1] is not None:
+                return (row[0] or "video/webm", bytes(row[1]))
         elif sqlite_conn:
             cur = sqlite_conn.cursor()
             cur.execute("SELECT mime_type, video_bytes FROM interview_videos WHERE video_id = ?;", (video_id,))
@@ -614,12 +679,12 @@ def delete_interview_videos_db(
 ) -> int:
     deleted = 0
     with _db_lock:
-        if active_db_engine == "postgresql" and pg_conn:
-            with pg_conn.cursor() as cur:
+        if active_db_engine == "postgresql":
+            def _q(cur):
                 if purge_all:
                     cur.execute("DELETE FROM interview_videos;")
-                    deleted = cur.rowcount or 0
-                elif role_id:
+                    return cur.rowcount or 0
+                if role_id:
                     if application_ids:
                         cur.execute(
                             "DELETE FROM interview_videos WHERE role_id = %s OR application_id = ANY(%s);",
@@ -627,10 +692,12 @@ def delete_interview_videos_db(
                         )
                     else:
                         cur.execute("DELETE FROM interview_videos WHERE role_id = %s;", (role_id,))
-                    deleted = cur.rowcount or 0
-                elif video_ids:
+                    return cur.rowcount or 0
+                if video_ids:
                     cur.execute("DELETE FROM interview_videos WHERE video_id = ANY(%s);", (video_ids,))
-                    deleted = cur.rowcount or 0
+                    return cur.rowcount or 0
+                return 0
+            deleted = _run_pg(_q)
         elif sqlite_conn:
             cur = sqlite_conn.cursor()
             if purge_all:
@@ -732,8 +799,8 @@ def delete_candidate_account_db(candidate_email: str) -> Dict[str, Any]:
             and str(a.get("ownerEmail") or "").strip().lower() != clean_email
         ]
 
-        if active_db_engine == "postgresql" and pg_conn:
-            with pg_conn.cursor() as cur:
+        if active_db_engine == "postgresql":
+            def _q(cur):
                 if target_app_ids:
                     cur.execute(
                         "DELETE FROM interview_videos WHERE candidate_email = %s OR application_id = ANY(%s);",
@@ -750,6 +817,7 @@ def delete_candidate_account_db(candidate_email: str) -> Dict[str, Any]:
                         (clean_email, clean_email),
                     )
                 cur.execute("DELETE FROM candidates WHERE LOWER(email) = %s;", (clean_email,))
+            _run_pg(_q)
         elif sqlite_conn:
             sqlite_conn.execute("DELETE FROM interview_videos WHERE candidate_email = ?;", (clean_email,))
             if target_app_ids:
@@ -875,8 +943,8 @@ def reset_portal_state_db(seed_roles: Optional[bool] = None) -> Dict[str, Any]:
     admin_hash = admin_meta["passwordHash"]
 
     with _db_lock:
-        if active_db_engine == "postgresql" and pg_conn:
-            with pg_conn.cursor() as cur:
+        if active_db_engine == "postgresql":
+            def _q(cur):
                 cur.execute("DELETE FROM interview_videos;")
                 cur.execute("DELETE FROM applications;")
                 cur.execute("DELETE FROM roles;")
@@ -891,6 +959,7 @@ def reset_portal_state_db(seed_roles: Optional[bool] = None) -> Dict[str, Any]:
                     (STORE_KEY, json.dumps(fresh_state)),
                 )
                 _sync_relational_tables_pg(cur, fresh_state)
+            _run_pg(_q)
         elif sqlite_conn:
             sqlite_conn.execute("DELETE FROM interview_videos;")
             sqlite_conn.execute("DELETE FROM portal_kv_store;")

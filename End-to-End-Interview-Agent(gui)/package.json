@@ -5,6 +5,8 @@
   "description": "Full-Stack Proctored AI Interview & Placement Portal (Gemini AI + PostgreSQL + Multi-Route UI)",
   "scripts": {
     "start": "python server.py",
+    "backend": "python server.py",
+    "frontend": "python -m http.server 5173 --directory frontend",
     "dev": "python -m uvicorn server:app --reload --port 3000",
     "nodemon": "npx nodemon -e py,html,js,css,env --exec python server.py"
   }
