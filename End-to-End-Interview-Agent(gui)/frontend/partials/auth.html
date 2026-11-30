@@ -1,0 +1,532 @@
+<!-- ===================================================================
+     ROUTE: AUTHENTICATION (#/login)
+     Fixed 50/50 Split Box:
+       Landing State -> Left = 6-Slide Auto-Carousel | Right = 2 Role Cards
+       Active State  -> Left = Credential Form       | Right = Cute Interactive Bot
+     =================================================================== -->
+<section id="authPortalView" class="view-section" style="display: none">
+  <div class="auth-hero-shell">
+    <div id="authSplitStage" class="auth-split-stage">
+      <!-- ==================== FIXED LEFT HALF (50%) ==================== -->
+      <div id="authLeftPanel" class="auth-half-panel auth-left-panel">
+        <div id="authLeftTrack" class="auth-panel-track">
+          <!-- LEFT SLOT 0: 6-Slide Auto-Rotating Illustrated Carousel -->
+          <div class="auth-panel-slot">
+            <div class="auth-carousel-pane">
+              <div class="auth-kicker-pill">
+                <span class="status-dot emerald"></span>
+                <span id="authCarouselCounter">Highlight 1 of 6 &bull; Institute AI</span>
+              </div>
+
+              <div class="auth-carousel-viewport" aria-label="Platform highlights showcase">
+                <div id="authCarouselTrack" class="auth-carousel-track">
+                  <!-- Slide 1: Biometric Identity Verification -->
+                  <div class="auth-carousel-slide">
+                    <svg class="auth-scene-svg" viewBox="0 0 540 318" fill="none">
+                      <defs>
+                        <linearGradient id="cGrad1" x1="0" y1="0" x2="540" y2="318" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" style="stop-color: var(--art-grad-1)" />
+                          <stop offset="100%" style="stop-color: var(--art-grad-2)" />
+                        </linearGradient>
+                      </defs>
+                      <rect width="540" height="318" rx="16" fill="url(#cGrad1)" />
+                      <circle cx="430" cy="70" r="70" fill="var(--art-blob-1)" opacity="0.45" />
+                      <circle cx="90" cy="260" r="65" fill="var(--art-blob-2)" opacity="0.45" />
+                      <rect x="75" y="42" width="390" height="234" rx="18" fill="var(--art-card-bg)" stroke="var(--art-card-border)" />
+                      <rect x="100" y="66" width="136" height="148" rx="16" fill="var(--art-portrait-bg)" />
+                      <circle cx="168" cy="116" r="26" fill="#FDBA74" />
+                      <path d="M142 110C142 94 154 85 168 85C182 85 194 94 194 110C188 104 179 101 168 101C157 101 148 104 142 110Z" fill="var(--art-hair)" />
+                      <path d="M126 198C126 170 144 156 168 156C192 156 210 170 210 198H126Z" fill="#4F46E5" />
+                      <path d="M114 92V80H126M222 92V80H210M114 188V200H126M222 188V200H210" stroke="#10B981" stroke-width="3" stroke-linecap="round" />
+                      <rect x="260" y="72" width="180" height="24" rx="12" fill="var(--art-badge-green-bg)" />
+                      <rect x="274" y="81" width="110" height="6" rx="3" fill="#10B981" />
+                      <rect x="260" y="114" width="180" height="12" rx="6" fill="var(--art-line-strong)" />
+                      <rect x="260" y="138" width="142" height="8" rx="4" fill="var(--art-line-soft)" />
+                      <rect x="260" y="166" width="180" height="16" rx="8" fill="var(--art-bar-track)" />
+                      <rect x="260" y="166" width="154" height="16" rx="8" fill="#10B981" />
+                      <rect x="100" y="232" width="340" height="18" rx="9" fill="var(--art-wave-bg)" />
+                    </svg>
+                  </div>
+
+                  <!-- Slide 2: Adaptive Gemini Voice Conversation -->
+                  <div class="auth-carousel-slide">
+                    <svg class="auth-scene-svg" viewBox="0 0 540 318" fill="none">
+                      <rect width="540" height="318" rx="16" fill="url(#cGrad1)" />
+                      <circle cx="110" cy="80" r="68" fill="var(--art-blob-3)" opacity="0.5" />
+                      <rect x="75" y="42" width="390" height="234" rx="18" fill="var(--art-card-bg)" stroke="var(--art-card-border)" />
+                      <circle cx="270" cy="118" r="44" fill="#4F46E5" opacity="0.16" />
+                      <circle cx="270" cy="118" r="30" fill="#4F46E5" />
+                      <rect x="257" y="109" width="4" height="18" rx="2" fill="#FFFFFF" />
+                      <rect x="265" y="103" width="4" height="30" rx="2" fill="#FFFFFF" />
+                      <rect x="273" y="107" width="4" height="22" rx="2" fill="#FFFFFF" />
+                      <rect x="281" y="111" width="4" height="14" rx="2" fill="#FFFFFF" />
+                      <rect x="112" y="182" width="316" height="62" rx="14" fill="var(--art-wave-bg)" />
+                      <rect x="136" y="200" width="10" height="26" rx="5" fill="#4F46E5" />
+                      <rect x="158" y="192" width="10" height="42" rx="5" fill="#0EA5E9" />
+                      <rect x="180" y="198" width="10" height="30" rx="5" fill="#10B981" />
+                      <rect x="202" y="188" width="10" height="50" rx="5" fill="#6366F1" />
+                      <rect x="224" y="196" width="10" height="34" rx="5" fill="#F97316" />
+                      <rect x="246" y="190" width="10" height="46" rx="5" fill="#EC4899" />
+                      <rect x="268" y="200" width="10" height="26" rx="5" fill="#0EA5E9" />
+                      <rect x="290" y="194" width="10" height="38" rx="5" fill="#10B981" />
+                      <rect x="312" y="189" width="10" height="48" rx="5" fill="#4F46E5" />
+                      <rect x="334" y="199" width="10" height="28" rx="5" fill="#F97316" />
+                      <rect x="356" y="195" width="10" height="36" rx="5" fill="#0EA5E9" />
+                      <rect x="378" y="202" width="10" height="22" rx="5" fill="#10B981" />
+                    </svg>
+                  </div>
+
+                  <!-- Slide 3: Live Code Studio & Replay -->
+                  <div class="auth-carousel-slide">
+                    <svg class="auth-scene-svg" viewBox="0 0 540 318" fill="none">
+                      <rect width="540" height="318" rx="16" fill="url(#cGrad1)" />
+                      <rect x="68" y="42" width="404" height="234" rx="18" fill="var(--art-code-bg)" stroke="var(--art-code-stroke)" />
+                      <circle cx="96" cy="68" r="6" fill="#FB7185" />
+                      <circle cx="116" cy="68" r="6" fill="#FBBF24" />
+                      <circle cx="136" cy="68" r="6" fill="#34D399" />
+                      <rect x="96" y="96" width="140" height="10" rx="5" fill="#0EA5E9" />
+                      <rect x="246" y="96" width="84" height="10" rx="5" fill="#8B5CF6" />
+                      <rect x="116" y="122" width="220" height="9" rx="4.5" fill="var(--art-code-line)" opacity="0.85" />
+                      <rect x="116" y="144" width="170" height="9" rx="4.5" fill="#10B981" />
+                      <rect x="116" y="166" width="260" height="9" rx="4.5" fill="var(--art-line-soft)" />
+                      <rect x="96" y="190" width="90" height="9" rx="4.5" fill="#F97316" />
+                      <rect x="96" y="226" width="348" height="22" rx="11" fill="var(--art-card-bg)" stroke="var(--art-card-border)" />
+                      <rect x="108" y="232" width="210" height="10" rx="5" fill="#4F46E5" />
+                      <circle cx="318" cy="237" r="8" fill="#10B981" />
+                    </svg>
+                  </div>
+
+                  <!-- Slide 4: Automated Conflict-Free Scheduling -->
+                  <div class="auth-carousel-slide">
+                    <svg class="auth-scene-svg" viewBox="0 0 540 318" fill="none">
+                      <rect width="540" height="318" rx="16" fill="url(#cGrad1)" />
+                      <rect x="75" y="42" width="390" height="234" rx="18" fill="var(--art-card-bg)" stroke="var(--art-card-border)" />
+                      <rect x="100" y="64" width="140" height="24" rx="12" fill="var(--art-wave-bg)" />
+                      <rect x="116" y="73" width="96" height="6" rx="3" fill="#4F46E5" />
+                      <rect x="100" y="106" width="160" height="66" rx="14" fill="var(--art-card-alt)" stroke="#10B981" />
+                      <circle cx="122" cy="128" r="8" fill="#10B981" />
+                      <rect x="138" y="124" width="94" height="8" rx="4" fill="var(--art-line-strong)" />
+                      <rect x="114" y="148" width="120" height="7" rx="3.5" fill="#10B981" />
+                      <rect x="280" y="106" width="160" height="66" rx="14" fill="var(--art-card-alt)" stroke="#4F46E5" />
+                      <circle cx="302" cy="128" r="8" fill="#4F46E5" />
+                      <rect x="318" y="124" width="94" height="8" rx="4" fill="var(--art-line-strong)" />
+                      <rect x="294" y="148" width="120" height="7" rx="3.5" fill="#4F46E5" />
+                      <rect x="100" y="190" width="340" height="64" rx="14" fill="var(--art-badge-green-bg)" />
+                      <path d="M128 222L138 232L156 214" stroke="#059669" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+                      <rect x="174" y="212" width="190" height="9" rx="4.5" fill="#059669" />
+                      <rect x="174" y="229" width="140" height="7" rx="3.5" fill="var(--art-line-strong)" />
+                    </svg>
+                  </div>
+
+                  <!-- Slide 5: Smart JD & Resume Competency Matching -->
+                  <div class="auth-carousel-slide">
+                    <svg class="auth-scene-svg" viewBox="0 0 540 318" fill="none">
+                      <rect width="540" height="318" rx="16" fill="url(#cGrad1)" />
+                      <rect x="75" y="42" width="390" height="234" rx="18" fill="var(--art-card-bg)" stroke="var(--art-card-border)" />
+                      <circle cx="164" cy="144" r="54" stroke="var(--art-bar-track)" stroke-width="14" />
+                      <circle cx="164" cy="144" r="54" stroke="#10B981" stroke-width="14" stroke-dasharray="280 340" stroke-linecap="round" />
+                      <rect x="142" y="138" width="44" height="12" rx="6" fill="var(--art-ink)" />
+                      <rect x="254" y="84" width="180" height="28" rx="10" fill="var(--art-wave-bg)" />
+                      <rect x="270" y="95" width="110" height="6" rx="3" fill="#4F46E5" />
+                      <rect x="254" y="126" width="180" height="28" rx="10" fill="var(--art-badge-green-bg)" />
+                      <rect x="270" y="137" width="132" height="6" rx="3" fill="#10B981" />
+                      <rect x="254" y="168" width="180" height="28" rx="10" fill="var(--art-badge-coral-bg)" />
+                      <rect x="270" y="179" width="96" height="6" rx="3" fill="#F97316" />
+                      <rect x="100" y="226" width="340" height="14" rx="7" fill="var(--art-bar-track)" />
+                      <rect x="100" y="226" width="290" height="14" rx="7" fill="#6366F1" />
+                    </svg>
+                  </div>
+
+                  <!-- Slide 6: Unified Analytics & Audited Reports -->
+                  <div class="auth-carousel-slide">
+                    <svg class="auth-scene-svg" viewBox="0 0 540 318" fill="none">
+                      <rect width="540" height="318" rx="16" fill="url(#cGrad1)" />
+                      <rect x="75" y="42" width="390" height="234" rx="18" fill="var(--art-card-bg)" stroke="var(--art-card-border)" />
+                      <rect x="108" y="156" width="36" height="84" rx="10" fill="#4F46E5" />
+                      <rect x="164" y="122" width="36" height="118" rx="10" fill="#0EA5E9" />
+                      <rect x="220" y="88" width="36" height="152" rx="10" fill="#10B981" />
+                      <rect x="276" y="134" width="36" height="106" rx="10" fill="#F97316" />
+                      <rect x="332" y="102" width="36" height="138" rx="10" fill="#8B5CF6" />
+                      <rect x="388" y="114" width="36" height="126" rx="10" fill="#EC4899" />
+                      <path d="M126 112L182 90L238 66L294 98L350 74L406 82" stroke="#10B981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </div>
+                </div>
+              </div>
+
+              <div class="auth-carousel-caption-box">
+                <h3 id="authCarouselTitle" class="auth-carousel-title">Biometric Identity &amp; Fair Proctoring</h3>
+                <p id="authCarouselDesc" class="auth-carousel-desc">
+                  Instant webcam identity verification keeps every assessment fair without interrupting your focus.
+                </p>
+              </div>
+
+              <div id="authCarouselDots" class="auth-carousel-dots" aria-label="Showcase slide controls">
+                <div class="carousel-dot-group">
+                  <button type="button" class="carousel-dot-btn active" data-carousel-idx="0" aria-label="Slide 1"></button>
+                  <button type="button" class="carousel-dot-btn" data-carousel-idx="1" aria-label="Slide 2"></button>
+                  <button type="button" class="carousel-dot-btn" data-carousel-idx="2" aria-label="Slide 3"></button>
+                  <button type="button" class="carousel-dot-btn" data-carousel-idx="3" aria-label="Slide 4"></button>
+                  <button type="button" class="carousel-dot-btn" data-carousel-idx="4" aria-label="Slide 5"></button>
+                  <button type="button" class="carousel-dot-btn" data-carousel-idx="5" aria-label="Slide 6"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- LEFT SLOT 1: Credential Sign In / Sign Up Forms Pane -->
+          <div class="auth-panel-slot">
+            <div class="auth-form-pane">
+              <div class="auth-form-topbar">
+                <button type="button" id="authBackToShowcaseBtn" class="auth-back-showcase-btn">
+                  &larr; Highlights
+                </button>
+                <div id="authRoleSwitcher" class="auth-role-switcher">
+                  <span class="role-switch-slider" aria-hidden="true"></span>
+                  <button type="button" id="switchCandidateAuthBtn" class="role-switch-btn active">
+                    Candidate
+                  </button>
+                  <button type="button" id="switchAdminAuthBtn" class="role-switch-btn">
+                    Administrator
+                  </button>
+                </div>
+              </div>
+
+              <div id="authPanelsViewport" class="auth-panels-viewport">
+                <div id="authSlideTrack" class="auth-slide-track">
+                  <!-- Candidate Credentials -->
+                  <div id="candidateAuthPanel" class="auth-slide-panel">
+                    <div class="lc-logo-header">
+                      <h2 id="candAuthHeading">Candidate Sign In</h2>
+                      <p id="candAuthSubheading">
+                        Sign in with your full name and password, or continue with Google.
+                      </p>
+                    </div>
+
+                    <div id="candSubmodeRow" class="auth-submode-row" role="tablist" aria-label="Candidate mode">
+                      <span class="auth-submode-indicator" aria-hidden="true"></span>
+                      <button type="button" id="candModeLoginBtn" class="auth-submode-btn active" role="tab" aria-selected="true">
+                        Sign In
+                      </button>
+                      <button type="button" id="candModeSignupBtn" class="auth-submode-btn" role="tab" aria-selected="false">
+                        Sign Up
+                      </button>
+                    </div>
+
+                    <div class="cand-forms-stage">
+                      <!-- 2 Fields Sign In -->
+                      <form id="candLoginForm" class="lc-form cand-form-animate">
+                        <label class="field-label" for="candLoginNameInput">Full Name</label>
+                        <input
+                          type="text"
+                          id="candLoginNameInput"
+                          class="lc-input"
+                          placeholder="Enter your full name"
+                          autocomplete="name"
+                          required
+                        />
+
+                        <label class="field-label" for="candLoginPasswordInput">Password</label>
+                        <input
+                          type="password"
+                          id="candLoginPasswordInput"
+                          class="lc-input"
+                          placeholder="Enter your password"
+                          autocomplete="current-password"
+                          required
+                        />
+
+                        <button type="submit" id="candLoginSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 4px; padding: 10px 16px; border-radius: 11px">
+                          Sign In
+                        </button>
+                      </form>
+
+                      <!-- 3 Fields Sign Up -->
+                      <form id="candSignupForm" class="lc-form cand-form-animate" style="display: none">
+                        <label class="field-label" for="candSignupNameInput">Full Name</label>
+                        <input
+                          type="text"
+                          id="candSignupNameInput"
+                          class="lc-input"
+                          placeholder="Enter your full name"
+                          autocomplete="name"
+                          required
+                        />
+
+                        <label class="field-label" for="candSignupEmailInput">Email Address</label>
+                        <input
+                          type="email"
+                          id="candSignupEmailInput"
+                          class="lc-input"
+                          placeholder="you@example.com"
+                          autocomplete="email"
+                          required
+                        />
+
+                        <label class="field-label" for="candSignupPasswordInput">Create Password</label>
+                        <input
+                          type="password"
+                          id="candSignupPasswordInput"
+                          class="lc-input"
+                          placeholder="Minimum 6 characters"
+                          autocomplete="new-password"
+                          minlength="6"
+                          required
+                        />
+
+                        <button type="submit" id="candSignupSubmitBtn" class="btn btn-primary" style="width: 100%; margin-top: 4px; padding: 10px 16px; border-radius: 11px">
+                          Create Account
+                        </button>
+                      </form>
+                    </div>
+
+                    <label class="auth-remember-row" for="candRememberMeCheckbox">
+                      <input type="checkbox" id="candRememberMeCheckbox" class="auth-remember-checkbox" checked />
+                      <span class="auth-remember-copy">Remember me for this site</span>
+                    </label>
+
+                    <div class="auth-divider"><span>or</span></div>
+
+                    <button type="button" id="continueWithGoogleMainBtn" class="google-oauth-outline-btn">
+                      <span class="g-multicolor-icon" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24">
+                          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                          <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.25 0-6-2.19-6.98-5.14H1.02v3.14C3.05 21.2 7.21 24 12 24Z"/>
+                          <path fill="#FBBC05" d="M5.02 14.03c-.25-.74-.39-1.54-.39-2.36 0-.82.14-1.62.39-2.36V6.17H1.02C.37 7.47 0 8.95 0 10.5c0 1.55.37 3.03 1.02 4.33l4-2.8Z"/>
+                          <path fill="#EA4335" d="M12 4.83c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.02 6.83l4 3.14c.98-2.95 3.73-5.14 6.98-5.14Z"/>
+                        </svg>
+                      </span>
+                      <span>Continue with Google</span>
+                    </button>
+                    <div id="googleOfficialBtnSlot" style="display: none; justify-content: center;"></div>
+
+                    <!-- Email Ownership Verification Wait Gate (Anti-Bot / Anti-Fake Google Account) -->
+                    <div id="candVerifyEmailWaitPane" style="display: none; flex-direction: column; gap: 11px; text-align: center; padding: 10px 4px">
+                      <div style="width: 48px; height: 48px; border-radius: 50%; margin: 0 auto; background: rgba(79, 70, 229, 0.12); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800">
+                        &#9993;
+                      </div>
+                      <h3 style="font-size: 18px; font-weight: 800; margin: 0">Verify Your Email to Continue</h3>
+                      <p style="font-size: 12.5px; color: var(--text-muted); line-height: 1.55; margin: 0">
+                        We sent a verification link to <strong id="candVerifyTargetEmailDisplay" style="color: var(--text-main)"></strong>. Click <strong>Verify Email</strong> in your inbox to verify you are human and unlock your account.
+                      </p>
+                      <div id="candVerifyDeliveryHint" style="font-size: 11.8px; color: var(--text-muted); background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 10px 12px; line-height: 1.45">
+                        Waiting for email confirmation...
+                      </div>
+                      <div id="candVerifyOutboxPreviewWrap" style="display: none">
+                        <a id="candVerifyOutboxDirectLink" href="#" class="btn btn-emerald" style="width: 100%; justify-content: center; text-decoration: none">Open Verification Page &rarr;</a>
+                      </div>
+                      <button type="button" id="candCheckVerifyNowBtn" class="btn btn-primary" style="width: 100%; justify-content: center">
+                        I've Verified &mdash; Continue &rarr;
+                      </button>
+                      <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap">
+                        <button type="button" id="candResendVerifyBtn" class="btn btn-secondary btn-sm">Resend Verification Mail</button>
+                        <button type="button" id="candCancelVerifyWaitBtn" class="btn btn-secondary btn-sm">&larr; Back</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Administrator Credentials -->
+                  <div id="adminAuthPanel" class="auth-slide-panel">
+                    <div class="lc-logo-header">
+                      <h2>Administrator Console</h2>
+                      <p>Sign in to manage roles and evaluations.</p>
+                    </div>
+
+                    <form id="adminLoginForm" class="lc-form">
+                      <label class="field-label" for="adminEmailInput">Email Address</label>
+                      <input
+                        type="email"
+                        id="adminEmailInput"
+                        class="lc-input"
+                        placeholder="admin@institute.edu.in"
+                        autocomplete="username"
+                        required
+                      />
+
+                      <label class="field-label" for="adminPasswordInput">Password</label>
+                      <input
+                        type="password"
+                        id="adminPasswordInput"
+                        class="lc-input"
+                        placeholder="Enter administrator password"
+                        autocomplete="current-password"
+                        required
+                      />
+
+                      <label class="auth-remember-row" for="adminRememberMeCheckbox">
+                        <input type="checkbox" id="adminRememberMeCheckbox" class="auth-remember-checkbox" checked />
+                        <span class="auth-remember-copy">Remember me for this site</span>
+                      </label>
+
+                      <button type="submit" id="adminLoginSubmitBtn" class="lc-submit-btn">
+                        Sign In to Console
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== FIXED RIGHT HALF (50%) ==================== -->
+      <div id="authRightPanel" class="auth-half-panel auth-right-panel">
+        <div id="authRightTrack" class="auth-panel-track">
+          <!-- RIGHT SLOT 0: Saved Device Accounts Landing OR Role Selector -->
+          <div class="auth-panel-slot">
+            <div class="auth-welcome-pane">
+              <div id="savedAccountsLandingBox" style="display: none; flex-direction: column; gap: 16px;">
+                <div>
+                  <h2 class="auth-hero-title">
+                    Welcome back,<br />
+                    <span class="hero-gradient-text">ready to continue?</span>
+                  </h2>
+                  <p class="auth-hero-lead" style="margin-top: 8px">
+                    Select a saved account on this device or use another login.
+                  </p>
+                </div>
+
+                <div class="device-accounts-landing">
+                  <div class="device-accounts-label">Accounts on this device</div>
+                  <div id="savedDeviceAccountsList" class="prev-accounts-list"></div>
+                </div>
+
+                <button type="button" id="openNewLoginSectionBtn" class="role-launch-card">
+                  <div class="role-launch-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                  </div>
+                  <div class="role-launch-copy">
+                    <span class="role-launch-title">New Login / Other Account</span>
+                    <span class="role-launch-sub">Sign in or create an account as Candidate or Administrator</span>
+                  </div>
+                  <span class="role-launch-arrow" aria-hidden="true">&rarr;</span>
+                </button>
+              </div>
+
+              <div id="newLoginRoleChooser" style="display: flex; flex-direction: column; gap: 18px;">
+                <div>
+                  <button type="button" id="backToSavedAccountsBtn" class="auth-back-showcase-btn" style="display: none; margin-bottom: 10px;">
+                    &larr; Saved Accounts
+                  </button>
+                  <h2 class="auth-hero-title">
+                    Where talent meets<br />
+                    <span class="hero-gradient-text">thoughtful conversation.</span>
+                  </h2>
+                  <p class="auth-hero-lead" style="margin-top: 8px">
+                    Choose your workspace below to continue.
+                  </p>
+                </div>
+
+                <div class="role-chooser-cards">
+                  <button type="button" id="chooseCandidateLandingBtn" class="role-launch-card">
+                    <div class="role-launch-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                    </div>
+                    <div class="role-launch-copy">
+                      <span class="role-launch-title">Candidate Portal</span>
+                      <span class="role-launch-sub">Sign in, apply to open roles, and take AI voice interviews</span>
+                    </div>
+                    <span class="role-launch-arrow" aria-hidden="true">&rarr;</span>
+                  </button>
+
+                  <button type="button" id="chooseAdminLandingBtn" class="role-launch-card">
+                    <div class="role-launch-icon admin" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </div>
+                    <div class="role-launch-copy">
+                      <span class="role-launch-title">Administrator Console</span>
+                      <span class="role-launch-sub">Verify applicants, monitor interviews, and publish results</span>
+                    </div>
+                    <span class="role-launch-arrow" aria-hidden="true">&rarr;</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT SLOT 1: Minimal Interactive AI Mascot Bot Studio -->
+          <div class="auth-panel-slot">
+            <div id="authBotPlayground" class="auth-bot-playground">
+              <div class="bot-stage-center">
+                <div id="botAuraRing" class="bot-aura-ring"></div>
+
+                <!-- Interactive Mascot SVG (Smooth Cursor Tracking, Watches Non-Secret Inputs, Closes Eyes on Password) -->
+                <svg id="authMascotSvg" class="auth-mascot-svg" viewBox="0 0 240 240" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="botShellGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#6366F1" />
+                      <stop offset="100%" stop-color="#0EA5E9" />
+                    </linearGradient>
+                    <linearGradient id="botAdminGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#10B981" />
+                      <stop offset="100%" stop-color="#0EA5E9" />
+                    </linearGradient>
+                  </defs>
+
+                  <ellipse cx="120" cy="218" rx="54" ry="10" fill="rgba(15, 23, 42, 0.14)" />
+
+                  <g id="authMascotBody">
+                    <!-- Torso -->
+                    <rect x="66" y="138" width="108" height="68" rx="34" fill="var(--art-card-bg)" stroke="var(--art-card-border)" stroke-width="2.5" />
+                    <rect id="botChestPlate" x="88" y="156" width="64" height="32" rx="16" fill="var(--art-wave-bg)" />
+                    <circle id="botCoreDot" cx="120" cy="172" r="8" fill="#4F46E5" />
+
+                    <!-- Head + Antenna Group -->
+                    <g id="authMascotHead">
+                      <line x1="120" y1="44" x2="120" y2="26" stroke="var(--art-line-soft)" stroke-width="4" stroke-linecap="round" />
+                      <circle id="authMascotAntenna" cx="120" cy="21" r="7" fill="#10B981" />
+
+                      <!-- EarPods -->
+                      <rect x="44" y="84" width="14" height="34" rx="7" fill="#6366F1" />
+                      <rect x="182" y="84" width="14" height="34" rx="7" fill="#0EA5E9" />
+
+                      <!-- Rounded Head -->
+                      <rect x="54" y="44" width="132" height="100" rx="38" fill="var(--art-card-bg)" stroke="var(--art-card-border)" stroke-width="2.5" />
+
+                      <!-- Digital Visor -->
+                      <rect x="68" y="62" width="104" height="62" rx="24" fill="#111827" />
+
+                      <!-- Blush LEDs -->
+                      <ellipse cx="82" cy="112" rx="7" ry="4" fill="#FB7185" opacity="0.55" />
+                      <ellipse cx="158" cy="112" rx="7" ry="4" fill="#FB7185" opacity="0.55" />
+
+                      <!-- Digital Left Eye -->
+                      <g id="authMascotEyeLeft">
+                        <circle id="authMascotPupilLeft" cx="96" cy="91" r="10.5" fill="#38BDF8" />
+                        <circle cx="99.5" cy="87.5" r="3.2" fill="#FFFFFF" opacity="0.9" />
+                      </g>
+                      <!-- Closed Digital Eyelid Left -->
+                      <path id="authMascotClosedLeft" d="M84 92C88 86 104 86 108 92" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" style="display: none" />
+
+                      <!-- Digital Right Eye -->
+                      <g id="authMascotEyeRight">
+                        <circle id="authMascotPupilRight" cx="144" cy="91" r="10.5" fill="#38BDF8" />
+                        <circle cx="147.5" cy="87.5" r="3.2" fill="#FFFFFF" opacity="0.9" />
+                      </g>
+                      <!-- Closed Digital Eyelid Right -->
+                      <path id="authMascotClosedRight" d="M132 92C136 86 152 86 156 92" stroke="#38BDF8" stroke-width="4" stroke-linecap="round" style="display: none" />
+
+                      <!-- Digital Cute Mouth -->
+                      <path id="authMascotMouth" d="M108 110C113 116 127 116 132 110" stroke="#34D399" stroke-width="3.2" stroke-linecap="round" />
+                    </g>
+
+                    <!-- Articulated Paws / Hands -->
+                    <g id="authMascotHands">
+                      <rect x="58" y="138" width="38" height="28" rx="14" fill="url(#botShellGrad)" />
+                      <rect x="144" y="138" width="38" height="28" rx="14" fill="url(#botShellGrad)" />
+                    </g>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="bot-stage-footer">
+                <h4 id="botCaptionTitle" class="bot-stage-title">Candidate Companion</h4>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
