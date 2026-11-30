@@ -1664,13 +1664,26 @@ export function wireCandidateEvents() {
       return;
     }
 
+    const targetRole = appState.portalState.roles.find((r) => r.id === roleId);
+    const currentCandApps = (appState.portalState.applications || []).filter((a) =>
+      appBelongsToCurrentCandidate(a, cand)
+    );
+    const policyCheck = getRoleAttemptStatusForCandidate(targetRole, currentCandApps);
+    if (!policyCheck.canApply) {
+      showToast(
+        policyCheck.oneTime
+          ? "This role permits only one application per user."
+          : "You already have an active pending/approved application for this role."
+      );
+      return;
+    }
+
     const submitBtn = document.getElementById("submitRoleApplicationBtn");
     if (submitBtn) {
       submitBtn.disabled = true;
       submitBtn.textContent = "Analyzing Resume & Skills Fit...";
     }
     let resumeMatchAnalysis = null;
-    const targetRole = appState.portalState.roles.find((r) => r.id === roleId);
     try {
       const res = await callBackendApi("/api/gemini/analyze-resume-match", {
         method: "POST",
@@ -1689,24 +1702,6 @@ export function wireCandidateEvents() {
     if (submitBtn) {
       submitBtn.disabled = false;
       submitBtn.textContent = "Submit Application";
-    }
-
-    const targetRole = appState.portalState.roles.find((r) => r.id === roleId);
-    const currentCandApps = (appState.portalState.applications || []).filter((a) =>
-      appBelongsToCurrentCandidate(a, cand)
-    );
-    const policyCheck = getRoleAttemptStatusForCandidate(targetRole, currentCandApps);
-    if (!policyCheck.canApply) {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Submit Application";
-      }
-      showToast(
-        policyCheck.oneTime
-          ? "This role permits only one application per user."
-          : "You already have an active pending/approved application for this role."
-      );
-      return;
     }
 
     const newApp = {
