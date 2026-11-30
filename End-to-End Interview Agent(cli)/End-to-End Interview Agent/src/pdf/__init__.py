@@ -1,0 +1,2 @@
+"""Replaceable PDF rendering adapters."""
+
