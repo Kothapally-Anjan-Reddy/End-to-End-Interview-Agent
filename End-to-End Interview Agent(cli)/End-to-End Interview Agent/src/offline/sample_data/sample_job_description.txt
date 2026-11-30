@@ -1,0 +1,5 @@
+Junior Python Developer
+
+We are seeking a junior developer with Python, SQL, Git, REST API, and testing
+knowledge. Familiarity with Flask is helpful. The candidate should communicate
+clearly and be willing to learn cloud deployment practices.

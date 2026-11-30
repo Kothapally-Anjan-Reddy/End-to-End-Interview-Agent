@@ -1,0 +1,5 @@
+A list is mutable, while a tuple is immutable. I choose a tuple for fixed data and a list when I need to change items.
+An INNER JOIN returns matching rows from both tables. A LEFT JOIN keeps all rows from the left table and includes matching rows from the right table.
+In Flask, a route maps a URL to a function. I validate request data before using it and return useful error responses.
+A REST API exposes resources over HTTP and commonly uses GET to read and POST to create a resource.
+Merge creates a merge commit while rebase reapplies commits on top of another branch, changing a linear history.

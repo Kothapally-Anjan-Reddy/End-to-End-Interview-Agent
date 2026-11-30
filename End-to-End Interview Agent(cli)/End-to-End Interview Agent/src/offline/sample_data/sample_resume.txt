@@ -1,0 +1,10 @@
+Riya Sharma
+riya.sharma@example.com | Bengaluru, India
+
+Skills: Python, SQL, Git, Flask, SQLite
+
+Projects
+Inventory Tracker — Built a Flask and SQLite application to manage inventory.
+
+Education
+B.Tech in Computer Science, 2026
