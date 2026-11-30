@@ -1,0 +1,7 @@
+/* Modular entry point kept for compatibility */
+@import url("./tokens.css");
+@import url("./base.css");
+@import url("./auth.css");
+@import url("./portal.css");
+@import url("./studio.css");
+@import url("./modals.css");
