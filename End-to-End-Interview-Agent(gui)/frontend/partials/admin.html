@@ -1,0 +1,509 @@
+<!-- ===================================================================
+     ADMIN ROUTE 1: DASHBOARD (#/admin/dashboard)
+     =================================================================== -->
+<section id="adminDashboardView" class="view-section" style="display: none">
+  <div class="dashboard-hero-banner">
+    <div class="hero-banner-main">
+      <div class="hero-art-badge" aria-hidden="true">
+        <svg width="44" height="44" viewBox="0 0 48 48" fill="none">
+          <rect x="4" y="6" width="40" height="36" rx="10" fill="var(--art-wave-bg)" />
+          <rect x="11" y="24" width="6" height="12" rx="3" fill="#4F46E5" />
+          <rect x="21" y="16" width="6" height="20" rx="3" fill="#0EA5E9" />
+          <rect x="31" y="12" width="6" height="24" rx="3" fill="#10B981" />
+          <circle cx="34" cy="10" r="3" fill="#F97316" />
+        </svg>
+      </div>
+      <div>
+        <span class="section-pill emerald-pill">Admin Operations Console</span>
+        <h2 class="hero-heading">Placement &amp; Assessment Operations</h2>
+        <p class="hero-sub">
+          Monitor active interview cycles, verify incoming applications, manage database recordings, and review AI scoring.
+        </p>
+      </div>
+    </div>
+    <div class="hero-Quick-actions">
+      <button type="button" class="btn btn-primary" data-admin-route-jump="create-role">
+        + Create Role
+      </button>
+      <button type="button" class="btn btn-emerald" data-admin-route-jump="applications">
+        Verify Applications
+      </button>
+    </div>
+  </div>
+
+  <!-- Automatic Storage Warning Banner -->
+  <div id="adminStorageAlertBanner" class="storage-warning-card" style="display: none">
+    <div class="storage-warning-content">
+      <span class="storage-warning-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      </span>
+      <div>
+        <strong id="storageAlertTitle" style="font-size: 14px">Storage Alert: Space Nearly Full</strong>
+        <p id="storageAlertDesc" style="font-size: 12px; margin-top: 2px">
+          Storage has reached 80% capacity. Please clean up older candidate recordings to ensure smooth interviews.
+        </p>
+      </div>
+    </div>
+    <button type="button" id="storageAlertActionBtn" class="btn btn-amber btn-sm">
+      Manage Recordings
+    </button>
+  </div>
+
+  <!-- 4-Stat Metric Row -->
+  <div class="stats-row stats-row-4">
+    <div class="stat-card clickable-stat-card" data-admin-route-jump="active-roles" title="Click to view Running Roles">
+      <div class="stat-card-header">
+        <span class="stat-label">RUNNING ROLES</span>
+        <span class="stat-icon-badge icon-indigo" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
+        </span>
+      </div>
+      <div id="adminStatActiveRoles" class="stat-value">0</div>
+      <div class="stat-card-footer">Active cycles &amp; deadlines &rarr;</div>
+    </div>
+
+    <div class="stat-card clickable-stat-card" data-admin-route-jump="applications" title="Click to verify Pending Candidates">
+      <div class="stat-card-header">
+        <span class="stat-label">PENDING VERIFICATION</span>
+        <span class="stat-icon-badge icon-amber" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </span>
+      </div>
+      <div id="adminStatPendingApps" class="stat-value" style="color: var(--amber)">0</div>
+      <div class="stat-card-footer">Awaiting photo &amp; resume verification &rarr;</div>
+    </div>
+
+    <div class="stat-card clickable-stat-card" data-admin-route-jump="completed-roles" title="Click to view Completed Evaluations & Videos">
+      <div class="stat-card-header">
+        <span class="stat-label">INTERVIEWS SUBMITTED</span>
+        <span class="stat-icon-badge icon-emerald" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+        </span>
+      </div>
+      <div id="adminStatTotalSubmissions" class="stat-value" style="color: var(--emerald)">0</div>
+      <div class="stat-card-footer">Reports &amp; recorded sessions &rarr;</div>
+    </div>
+
+    <div class="stat-card clickable-stat-card" data-admin-route-jump="reports" title="Click to open Placement Summary Reports">
+      <div class="stat-card-header">
+        <span class="stat-label">COMPLETED ROLES</span>
+        <span class="stat-icon-badge icon-violet" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+        </span>
+      </div>
+      <div id="adminStatCompletedRoles" class="stat-value" style="color: var(--accent)">0</div>
+      <div class="stat-card-footer">Finalized roles &amp; rosters &rarr;</div>
+    </div>
+  </div>
+
+  <!-- Storage Overview Block -->
+  <div class="section-block storage-mgmt-block clickable-stat-card" data-admin-route-jump="security" id="adminStorageBlockTrigger" title="Click to manage Storage & Data Settings">
+    <div class="storage-block-header">
+      <div class="storage-title-cluster">
+        <span class="storage-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </span>
+        <div>
+          <h4 style="font-size: 14.5px; font-weight: 700; margin: 0">System Storage &amp; Database Footprint</h4>
+          <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 2px">
+            Real-time footprint across candidate attempts, videos &amp; records. Click to open Media Storage Manager.
+          </p>
+        </div>
+      </div>
+      <button type="button" id="openStorageManagerBtn" class="btn btn-secondary btn-sm" style="white-space: nowrap">
+        Manage Videos &amp; Storage &rarr;
+      </button>
+    </div>
+    <div class="ui-progress-labels" style="margin-top: 14px">
+      <span id="storageBreakdownLabel">Database Storage Used</span>
+      <strong id="storageUsageText">0.02 MB / 1024 MB (0.00%)</strong>
+    </div>
+    <div class="ui-progress-track" style="height: 8px; cursor: pointer" title="Click to open Storage Manager">
+      <div id="storageUsageFill" class="ui-progress-fill" style="width: 1%"></div>
+    </div>
+  </div>
+
+  <!-- Administrative Modules Hub -->
+  <div class="section-block" style="margin-top: 18px">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill">Management Hub</span>
+        <h3 class="section-title">Administrative Modules</h3>
+        <p class="section-desc">Direct access to assessment lifecycle controls.</p>
+      </div>
+    </div>
+    <div class="cards-grid admin-quick-grid">
+      <div class="course-card admin-hub-card" data-admin-route-jump="create-role" title="Publish New Assessment Role">
+        <div class="hub-card-top">
+          <div class="hub-icon-circle icon-indigo" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </div>
+          <span class="chip violet">Interview Designer</span>
+        </div>
+        <h3 class="hub-card-title">Create New Role</h3>
+        <p class="hub-card-desc">
+          Configure role difficulty ratios (Beginner 70/30, Medium 50/50, Advanced 30/70) and optional coding assessment.
+        </p>
+        <div class="hub-card-action">
+          <span>Create Role</span>
+          <span class="hub-arrow">&rarr;</span>
+        </div>
+      </div>
+
+      <div class="course-card admin-hub-card" data-admin-route-jump="active-roles" title="View Running Roles">
+        <div class="hub-card-top">
+          <div class="hub-icon-circle icon-emerald" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          </div>
+          <span class="chip emerald">Live Cycles</span>
+        </div>
+        <h3 class="hub-card-title">Running Roles &amp; Deadlines</h3>
+        <p class="hub-card-desc">
+          Manage currently running role windows, end new applications with a cutoff date, inspect applicants, or release results.
+        </p>
+        <div class="hub-card-action">
+          <span>Running Roles</span>
+          <span class="hub-arrow">&rarr;</span>
+        </div>
+      </div>
+
+      <div class="course-card admin-hub-card" data-admin-route-jump="applications" title="Verify Candidate Applications">
+        <div class="hub-card-top">
+          <div class="hub-icon-circle icon-amber" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <span class="chip amber">Verification</span>
+        </div>
+        <h3 class="hub-card-title">Candidate Verification</h3>
+        <p class="hub-card-desc">
+          Inspect compact candidate cards, open full scrollable application details &amp; resumes, and approve interview links.
+        </p>
+        <div class="hub-card-action">
+          <span>Verification</span>
+          <span class="hub-arrow">&rarr;</span>
+        </div>
+      </div>
+
+      <div class="course-card admin-hub-card" data-admin-route-jump="completed-roles" title="View Completed Drives & Archives">
+        <div class="hub-card-top">
+          <div class="hub-icon-circle icon-violet" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          </div>
+          <span class="chip violet">Finalized Drives</span>
+        </div>
+        <h3 class="hub-card-title">Completed Drives</h3>
+        <p class="hub-card-desc">
+          Browse finalized hiring cycles, review candidate standings, inspect details in popups, and export Excel rosters.
+        </p>
+        <div class="hub-card-action">
+          <span>Completed Drives</span>
+          <span class="hub-arrow">&rarr;</span>
+        </div>
+      </div>
+
+      <div class="course-card admin-hub-card" data-admin-route-jump="reports" title="Results, Selection Cutoff & Dispatch">
+        <div class="hub-card-top">
+          <div class="hub-icon-circle icon-emerald" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </div>
+          <span class="chip emerald">Selection Hub</span>
+        </div>
+        <h3 class="hub-card-title">Results &amp; Selection</h3>
+        <p class="hub-card-desc">
+          Open any role block, filter evaluated students by score threshold, pick Selected candidates, and dispatch recruitment emails.
+        </p>
+        <div class="hub-card-action">
+          <span>Results &amp; Selection</span>
+          <span class="hub-arrow">&rarr;</span>
+        </div>
+      </div>
+
+      <div class="course-card admin-hub-card" data-admin-route-jump="security" title="Admin Settings & System Status">
+        <div class="hub-card-top">
+          <div class="hub-icon-circle icon-indigo" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </div>
+          <span class="chip violet">System</span>
+        </div>
+        <h3 class="hub-card-title">Settings &amp; Database</h3>
+        <p class="hub-card-desc">
+          Update administrator password, inspect automated email delivery logs, and manage storage resets.
+        </p>
+        <div class="hub-card-action">
+          <span>Settings</span>
+          <span class="hub-arrow">&rarr;</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     ADMIN ROUTE 2: CREATE ROLE (#/admin/create-role)
+     =================================================================== -->
+<section id="adminCreateRoleView" class="view-section" style="display: none">
+  <div class="section-block">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill">Create Role</span>
+        <h3 class="section-title">Publish New Assessment Role</h3>
+        <p class="section-desc">
+          Select the difficulty level to lock the Gemini AI question ratio between candidate resume projects and role topics.
+        </p>
+      </div>
+      <button type="button" class="btn btn-secondary" data-admin-route-jump="active-roles">
+        Active Roles
+      </button>
+    </div>
+
+    <form id="adminCreateRoleForm" class="form-grid-2" style="margin-top: 14px">
+      <div class="form-group">
+        <label for="newRoleTitle">Role Title *</label>
+        <input type="text" id="newRoleTitle" placeholder="Software Development Engineer" required />
+      </div>
+      <div class="form-group">
+        <label for="newRoleCategory">Department *</label>
+        <input type="text" id="newRoleCategory" placeholder="Backend Engineering" required />
+      </div>
+      <div class="form-group">
+        <label for="newRoleLevel">Difficulty &amp; Question Ratio *</label>
+        <select id="newRoleLevel">
+          <option value="Beginner">Beginner (70% Resume / 30% Role Topics)</option>
+          <option value="Medium" selected>Medium (50% Resume / 50% Role Topics)</option>
+          <option value="Advanced">Advanced (30% Resume / 70% Role Topics)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="newRoleQuestionCount">Number of Spoken Questions *</label>
+        <select id="newRoleQuestionCount">
+          <option value="3">3 Questions</option>
+          <option value="5" selected>5 Questions</option>
+          <option value="10">10 Questions</option>
+        </select>
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1">
+        <label for="newRoleSkills">Role-Specific Topics &amp; Skills *</label>
+        <input
+          type="text"
+          id="newRoleSkills"
+          placeholder="Python, PostgreSQL Indexing, REST Idempotency, Redis Caching"
+          required
+        />
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1">
+        <label for="newRoleDesc">Role Summary *</label>
+        <input
+          type="text"
+          id="newRoleDesc"
+          placeholder="Brief summary of responsibilities and core technical areas"
+          required
+        />
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1">
+        <label for="newRoleQuestions">Fallback / Seed Role Questions (One per line) *</label>
+        <textarea
+          id="newRoleQuestions"
+          rows="3"
+          placeholder="How does database indexing improve read latency?&#10;Explain stateless authentication using JWTs.&#10;Describe how you prevent race conditions in distributed systems."
+          required
+        ></textarea>
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1">
+        <label>Interview Access Policy *</label>
+        <div class="schedule-mode-row">
+          <div id="createRoleAccessModeSegmented" class="segmented-pill-switch">
+            <button type="button" class="seg-pill-btn active" data-create-access-mode="FLEXIBLE">Untimed (Any Time Once)</button>
+            <button type="button" class="seg-pill-btn" data-create-access-mode="TIMED">Timed Window</button>
+          </div>
+          <div id="createRoleTimedWindowBadge" class="timed-summary-chip" style="display: none">
+            <span id="createRoleTimedWindowText">Not configured</span>
+            <button type="button" id="editCreateRoleTimedBtn" class="btn btn-secondary btn-sm" style="padding: 3px 9px; font-size: 11px">Edit Times</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group" style="grid-column: 1 / -1; display: flex; align-items: center; gap: 10px">
+        <input type="checkbox" id="newRoleIncludeCoding" style="width: 17px; height: 17px" />
+        <label for="newRoleIncludeCoding" style="margin: 0; cursor: pointer">
+          Include Timed Coding Question at End of Interview
+        </label>
+      </div>
+      <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 10px">
+        <button type="reset" class="btn btn-secondary">Clear</button>
+        <button type="submit" id="adminCreateRoleSubmitBtn" class="btn btn-primary">
+          Publish Role
+        </button>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- ===================================================================
+     ADMIN ROUTE 3: RUNNING ROLES (#/admin/running-roles)
+     =================================================================== -->
+<section id="adminActiveRolesView" class="view-section" style="display: none">
+  <div class="section-block">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill emerald-pill">Running Roles</span>
+        <h3 class="section-title">Current Running &amp; Countdown Roles</h3>
+        <p class="section-desc">Manage active application windows, set final interview cutoffs, review applicants, or release results.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-admin-route-jump="create-role">
+        + Create Role
+      </button>
+    </div>
+    <div id="adminActiveRolesList" class="cards-grid"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     ADMIN ROUTE 4: VERIFICATION (#/admin/verifications)
+     =================================================================== -->
+<section id="adminApplicationsView" class="view-section" style="display: none">
+  <div class="section-block">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill emerald-pill">Verification Queue</span>
+        <h3 class="section-title">Candidate Verification &amp; Shortlisting</h3>
+        <p class="section-desc">Filter candidates dynamically by AI resume match percentage or attempt status, inspect complete profiles, and allocate timed or untimed assessments.</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+        <select id="adminVerifyQueueSelect" class="voice-select" aria-label="Filter verification queue status">
+          <option value="ALL">Queue: All Actionable</option>
+          <option value="FIRST_TIME">Queue: First-Time Pending</option>
+          <option value="REVERIFY">Queue: Identity Re-Verification</option>
+          <option value="APPROVED">Queue: Approved &amp; Passes</option>
+        </select>
+        <select id="adminAppFilterRoleSelect" class="voice-select" aria-label="Filter by role">
+          <option value="ALL">All Roles</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="pipeline-control-bar">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px">
+        <div>
+          <strong style="font-size: 13.5px">Ranked Shortlist &amp; Assessment Scheduler</strong>
+          <div id="verifyMatchingCountSummary" style="font-size: 12px; color: var(--text-muted); margin-top: 2px">
+            Adjust Min Fit to filter applicants live and allocate untimed passes or timed slots (max 15/day).
+          </div>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+          <div class="slider-threshold-wrap" title="Minimum Role Match %">
+            <span class="slider-label-cap">Min Fit</span>
+            <input type="range" id="autoScheduleMinScoreInput" class="sleek-range-slider" min="0" max="95" step="5" value="50" />
+            <span id="autoScheduleMinScoreBadge" class="chip violet" style="min-width: 44px; text-align: center">50%</span>
+          </div>
+          <div id="verifyScheduleModeSegmented" class="segmented-pill-switch">
+            <button type="button" class="seg-pill-btn active" data-verify-sched-mode="FLEXIBLE">Untimed</button>
+            <button type="button" class="seg-pill-btn" data-verify-sched-mode="TIMED">Timed Slots</button>
+          </div>
+          <button type="button" id="adminGenerateShortlistBtn" class="btn btn-secondary btn-sm">Ranked Shortlist</button>
+          <button type="button" id="adminAutoScheduleBtn" class="btn btn-emerald btn-sm">Approve Qualifying</button>
+        </div>
+      </div>
+      <div id="adminShortlistOutputBox" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle)"></div>
+    </div>
+
+    <div id="adminApplicationsQueueList" class="applications-verify-grid"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     ADMIN ROUTE 5: COMPLETED DRIVES (#/admin/completed-roles)
+     =================================================================== -->
+<section id="adminCompletedRolesView" class="view-section" style="display: none">
+  <div class="section-block">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill">Completed Drives</span>
+        <h3 class="section-title">Completed Roles &amp; Finalized Archives</h3>
+        <p class="section-desc">Select a completed role below, then click any candidate row to open their pass/fail verdict, violations breakdown, and interview recording popup.</p>
+      </div>
+    </div>
+    <div id="adminCompletedRolesList" class="cards-grid"></div>
+    <div id="adminCompletedSelectedRoleContainer" style="margin-top: 18px"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     ADMIN ROUTE 6: RESULTS & SELECTION (#/admin/reports)
+     =================================================================== -->
+<section id="adminReportsView" class="view-section" style="display: none">
+  <div class="section-block">
+    <div class="section-header-row">
+      <div>
+        <span class="section-pill">Results &amp; Selection</span>
+        <h3 class="section-title">Role Results Blocks &amp; Recruitment Dispatch</h3>
+        <p class="section-desc">Click any role block, filter students by score cutoff (e.g. &ge; 80%), mark Selected candidates, and dispatch official congratulations &amp; consoling notices.</p>
+      </div>
+    </div>
+
+    <div id="adminReportSummaryStats" class="stats-row stats-row-4" style="margin-bottom: 16px"></div>
+    <div id="adminReportRoleSelectorBar" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px"></div>
+    <div id="adminSelectedRoleReportContainer" style="margin-top: 8px"></div>
+  </div>
+</section>
+
+<!-- ===================================================================
+     ADMIN ROUTE 7: SETTINGS & NOTIFICATIONS (#/admin/security)
+     =================================================================== -->
+<section id="adminSecurityView" class="view-section" style="display: none">
+  <div class="section-block">
+    <span class="section-pill">Administrator Settings</span>
+    <h3 class="section-title">Appearance, Account, Storage &amp; Notifications</h3>
+    <p class="section-desc">
+      Configure interface theme, update your administrator password, inspect notifications, and manage portal data.
+    </p>
+
+    <div class="settings-cards-grid" style="margin-bottom: 18px">
+      <div class="settings-panel-card">
+        <strong style="font-size: 14px">Appearance Theme</strong>
+        <div class="theme-choice-grid">
+          <button type="button" class="theme-choice-card" id="adminThemeLightCard" data-set-theme="light">
+            <strong>Light Mode</strong>
+            <span style="font-size: 11.5px; color: var(--text-muted)">Bright studio palette</span>
+          </button>
+          <button type="button" class="theme-choice-card" id="adminThemeDarkCard" data-set-theme="dark">
+            <strong>Dark Mode</strong>
+            <span style="font-size: 11.5px; color: var(--text-muted)">Midnight dark surface</span>
+          </button>
+        </div>
+      </div>
+      <div class="settings-panel-card">
+        <strong style="font-size: 14px">Sidebar Workspace</strong>
+        <div class="settings-toggle-row">
+          <div>
+            <div style="font-size: 13px; font-weight: 600">Compact Sidebar Mode</div>
+            <div style="font-size: 11.5px; color: var(--text-muted)">Collapse sidebar into icon rail</div>
+          </div>
+          <input type="checkbox" id="adminSettingsSidebarToggle" class="auth-remember-checkbox" />
+        </div>
+      </div>
+    </div>
+
+    <form id="adminChangePasswordForm" class="form-grid-2" style="max-width: 640px; margin-top: 10px">
+      <div class="form-group">
+        <label for="adminCurrentPassInput">Current Password</label>
+        <input type="password" id="adminCurrentPassInput" placeholder="Enter current password" autocomplete="current-password" required />
+      </div>
+      <div class="form-group">
+        <label for="adminNewPassInput">New Password</label>
+        <input type="password" id="adminNewPassInput" placeholder="Minimum 6 characters" autocomplete="new-password" required />
+      </div>
+      <div style="grid-column: 1 / -1">
+        <button type="submit" id="adminSavePasswordBtn" class="btn btn-emerald">
+          Update Password
+        </button>
+      </div>
+    </form>
+
+    <div style="margin-top: 24px">
+      <h4 style="font-size: 14px; font-weight: 700; margin-bottom: 10px">
+        Storage, Notification History &amp; Data Reset
+      </h4>
+      <div id="securityHashAuditTable" class="hash-audit-list"></div>
+    </div>
+  </div>
+</section>
