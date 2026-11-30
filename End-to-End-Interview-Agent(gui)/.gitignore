@@ -1,0 +1,27 @@
+# Secrets & Local Env
+.env
+.env.*
+!.env.example
+
+# Python caches & Databases
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.sqlite
+*.sqlite3
+
+# Runtime Logs, Outbox, Traces & Media Blobs
+api_logs/
+email_logs/
+email_outbox/
+identity_logs/
+interview_traces/
+media_recordings/
+schedule_logs/
+
+# Archives & Editor State
+*.zip
+.vscode/
+node_modules/
+.pytest_cache/

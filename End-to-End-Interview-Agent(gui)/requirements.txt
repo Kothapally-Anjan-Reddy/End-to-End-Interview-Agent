@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+watchfiles
+python-dotenv
+pydantic
+psycopg2-binary
+opencv-python
+mediapipe
+numpy
+pypdf
+python-docx

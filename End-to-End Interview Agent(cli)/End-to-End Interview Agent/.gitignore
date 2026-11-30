@@ -1,0 +1,17 @@
+# .env
+# __pycache__/
+# *.py[cod]
+# .pytest_cache/
+# output/
+# input_files/*
+# !input_files/README.md
+# venv/
+# .venv/
+
+.env
+.venv/
+__pycache__/
+*.pyc
+output/
+.vscode/
+.idea/

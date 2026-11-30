@@ -1,0 +1,11 @@
+{
+  "name": "institute-ai-interview-portal",
+  "version": "7.0.0",
+  "private": true,
+  "description": "Full-Stack Proctored AI Interview & Placement Portal (Gemini AI + PostgreSQL + Multi-Route UI)",
+  "scripts": {
+    "start": "python server.py",
+    "dev": "python -m uvicorn server:app --reload --port 3000",
+    "nodemon": "npx nodemon -e py,html,js,css,env --exec python server.py"
+  }
+}
