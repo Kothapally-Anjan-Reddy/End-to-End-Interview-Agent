@@ -149,7 +149,15 @@
       <div>
         <span class="section-pill">Open Roles</span>
         <h3 class="section-title">Available Roles to Apply</h3>
-        <p class="section-desc">Filter by category or skill and preview assessment details before applying.</p>
+        <p class="section-desc">Filter by category or skill and preview assessment rules before applying.</p>
+      </div>
+    </div>
+    <div style="background:var(--bg-elevated);border:1px solid var(--border-subtle);border-left:4px solid var(--accent);border-radius:12px;padding:12px 15px;margin-bottom:14px;font-size:12.5px;line-height:1.55;color:var(--text-base);">
+      <strong style="display:block;margin-bottom:4px;color:var(--text-strong);">Screening, Attempt &amp; Proctoring Rules:</strong>
+      <div style="display:flex;flex-wrap:wrap;gap:10px 18px;color:var(--text-muted);">
+        <span>&bull; <strong style="color:var(--text-base);">Stage-1 Resume Cutoff (40%):</strong> Resume match &ge; 40% auto-unlocks the interview.</span>
+        <span>&bull; <strong style="color:var(--text-base);">One-Time vs Unlimited:</strong> One-Time tracks allow 1 application per candidate; Unlimited tracks allow retakes while keeping all history.</span>
+        <span>&bull; <strong style="color:var(--text-base);">Proctoring &amp; Pass Mark (65%):</strong> Turning away or covering the camera for 1:00 auto-submits; 5 fullscreen/tab strikes lock the attempt; final score &ge; 65% marks Selected.</span>
       </div>
     </div>
     <div class="nx-underline-tabs-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; border-bottom: none; padding-bottom: 4px">
@@ -196,11 +204,21 @@
      CANDIDATE ROUTE 2: INTERVIEW STUDIO (#/candidate/interview)
      =================================================================== -->
 <section id="interviewStudioView" class="view-section" style="display: none">
-  <div id="studioNoActiveCourseNotice" class="section-block" style="display: none; text-align: center; padding: 44px 24px">
+  <div id="studioNoActiveCourseNotice" class="section-block" style="display: none; text-align: center; padding: 38px 24px">
     <h3 style="font-size: 19px; font-weight: 700; margin-bottom: 6px; letter-spacing: -0.02em">No Active Interview Selected</h3>
-    <p style="font-size: 13.5px; color: var(--text-muted); max-width: 440px; margin: 0 auto">
-      Select an approved role from your Roles workspace to start your proctored technical interview.
+    <p style="font-size: 13.5px; color: var(--text-muted); max-width: 520px; margin: 0 auto 16px auto">
+      Apply to an open role and clear the 40% Stage-1 screening cutoff to unlock the proctored AI interview studio.
     </p>
+    <div style="max-width: 640px; margin: 0 auto; text-align: left; background: var(--bg-elevated); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 14px 16px; font-size: 12.5px; line-height: 1.55;">
+      <strong style="display: block; margin-bottom: 6px; color: var(--text-strong);">Candidate Assessment Instructions</strong>
+      <ul style="margin: 0; padding-left: 18px; color: var(--text-muted); display: flex; flex-direction: column; gap: 4px;">
+        <li><strong style="color: var(--text-base);">Resume Screening (40% Cutoff):</strong> Scoring &ge; 40% unlocks the interview; &lt; 40% stays locked until you refine your resume or pick an Unlimited track.</li>
+        <li><strong style="color: var(--text-base);">Camera &amp; Turn-Away Timer (1:00):</strong> Leaving the webcam view, turning away, or covering/blocking the camera starts a 1-minute countdown that auto-submits as flagged if uninterrupted.</li>
+        <li><strong style="color: var(--text-base);">Fullscreen &amp; Tab-Switch Lock (5 Strikes):</strong> Exiting fullscreen or switching browser tabs/windows adds a security strike (5 strikes = immediate flagged disqualification).</li>
+        <li><strong style="color: var(--text-base);">No External Devices or Second Person:</strong> Only your verified face in clear lighting is permitted; multiple faces or phones trigger flagged alerts.</li>
+        <li><strong style="color: var(--text-base);">Passing Mark (65% Final Score):</strong> Combined resume + interview evaluation &ge; 65% earns Selected status with instant scorecard release.</li>
+      </ul>
+    </div>
     <button type="button" id="goHomeFromIdleStudioBtn" class="btn btn-primary" style="margin-top: 18px">
       Browse Roles
     </button>
@@ -278,24 +296,24 @@
       <h3 class="slide-heading">Ready to Start Interview</h3>
       <div class="rules-checklist-box">
         <div class="rule-item">
-          <strong>Single Attempt Only</strong>
-          <span>You may complete this role's interview only once.</span>
+          <strong id="slide2AttemptRuleTitle">One-Time vs Unlimited Policy</strong>
+          <span id="slide2AttemptRuleDesc">This session counts as your scheduled attempt; check each role card for One-Time or Unlimited retake rules.</span>
         </div>
         <div class="rule-item">
-          <strong>Interactive Adaptive Session (Max 10:00)</strong>
-          <span>Responses are evaluated live by the AI interviewer, which asks contextual follow-ups based on your answers.</span>
+          <strong>Interactive Adaptive Session (Max 10:00 &bull; 65% Pass Cutoff)</strong>
+          <span>Responses are evaluated live with adaptive follow-ups. Combined final score &ge; 65% is required to pass cleanly.</span>
         </div>
         <div class="rule-item">
           <strong>Hands-Free Voice Commands</strong>
           <span>Say <em>"Repeat question"</em>, <em>"Clarify"</em>, or <em>"That's my answer"</em> naturally anytime.</span>
         </div>
         <div class="rule-item">
-          <strong>Tab &amp; Fullscreen Lock</strong>
-          <span>Exiting fullscreen or switching tabs adds a security strike (maximum 5 strikes before automatic termination).</span>
+          <strong>Tab &amp; Fullscreen Lock (5 Strikes)</strong>
+          <span>Exiting fullscreen or switching tabs adds a security strike (maximum 5 strikes before automatic flagged termination).</span>
         </div>
         <div class="rule-item">
-          <strong>Continuous Biometric Proctoring</strong>
-          <span>Covering the camera, leaving the frame, secondary faces, or phones for 1 continuous minute auto-submits and flags the attempt.</span>
+          <strong>Camera Turn-Away &amp; Lens Block Timer (1:00 Auto-Submit)</strong>
+          <span>Turning away, stepping out of frame, covering the camera, multiple faces, or phone detection starts a continuous 1-minute countdown that auto-submits as flagged if uninterrupted.</span>
         </div>
       </div>
 

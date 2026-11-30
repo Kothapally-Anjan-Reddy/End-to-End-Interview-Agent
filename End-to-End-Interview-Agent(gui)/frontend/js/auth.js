@@ -7,6 +7,7 @@ import { navigateToAdminRoute, navigateToCandidateRoute } from "./router.js";
 import {
   appState,
   getDeviceRememberedAccounts,
+  isAutomaticMode,
   removeDeviceRememberedAccount,
   saveDeviceRememberedAccount,
   savePortalAuthSession
@@ -178,7 +179,8 @@ function stopPasswordPrivacyAnimation() {
 }
 
 export function setAuthRoleSlide(role) {
-  currentAuthRole = role === "admin" ? "admin" : "candidate";
+  const autoMode = isAutomaticMode();
+  currentAuthRole = !autoMode && role === "admin" ? "admin" : "candidate";
   const isAdmin = currentAuthRole === "admin";
   const switcher = document.getElementById("authRoleSwitcher");
   const slideTrack = document.getElementById("authSlideTrack");
@@ -189,7 +191,10 @@ export function setAuthRoleSlide(role) {
   const botPlayground = document.getElementById("authBotPlayground");
   const botCaptionTitle = document.getElementById("botCaptionTitle");
 
-  if (switcher) switcher.classList.toggle("is-admin", isAdmin);
+  if (switcher) {
+    switcher.style.display = autoMode ? "none" : "";
+    switcher.classList.toggle("is-admin", isAdmin);
+  }
   if (slideTrack) slideTrack.classList.toggle("is-admin", isAdmin);
   if (candBtn) candBtn.classList.toggle("active", !isAdmin);
   if (admBtn) admBtn.classList.toggle("active", isAdmin);
@@ -222,6 +227,12 @@ export function renderAuthPortalView() {
   const newLoginChooser = document.getElementById("newLoginRoleChooser");
   const savedList = document.getElementById("savedDeviceAccountsList");
   const backSavedBtn = document.getElementById("backToSavedAccountsBtn");
+  const chooseAdmBtn = document.getElementById("chooseAdminLandingBtn");
+  const roleSwitcher = document.getElementById("authRoleSwitcher");
+  const autoMode = isAutomaticMode();
+
+  if (chooseAdmBtn) chooseAdmBtn.style.display = autoMode ? "none" : "";
+  if (roleSwitcher) roleSwitcher.style.display = autoMode ? "none" : "";
 
   const candRememberBox = document.getElementById("candRememberMeCheckbox");
   const adminRememberBox = document.getElementById("adminRememberMeCheckbox");
@@ -235,6 +246,7 @@ export function renderAuthPortalView() {
     const emailKey = (acc.email || "").trim().toLowerCase();
     if (!emailKey) return false;
     if (acc.role === "ADMIN") {
+      if (autoMode) return false;
       return Boolean(adminEmail && emailKey === adminEmail);
     }
     return Boolean(appState.portalState?.candidates && appState.portalState.candidates[emailKey]);
@@ -990,6 +1002,10 @@ export function wireAuthEvents() {
 
   document.getElementById("adminLoginForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (isAutomaticMode()) {
+      showToast("Administrator login is disabled in public automatic deployment mode.");
+      return;
+    }
     const email = document.getElementById("adminEmailInput").value.trim().toLowerCase();
     const pass = document.getElementById("adminPasswordInput").value;
     const saltHex = appState.portalState?.admin?.saltHex || "";

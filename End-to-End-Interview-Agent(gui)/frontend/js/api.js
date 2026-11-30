@@ -44,7 +44,10 @@ export async function initPortalDatabase() {
 
     if (cfgResp && cfgResp.ok) {
       const cfg = await cfgResp.json().catch(() => null);
-      if (cfg) appState.serverConfig = { ...appState.serverConfig, ...cfg };
+      if (cfg) {
+        appState.serverConfig = { ...appState.serverConfig, ...cfg };
+        window.__PORTAL_PASS_CUTOFF = Number(appState.serverConfig.passScoreCutoff || 65);
+      }
     }
 
     if (stResp && stResp.ok) {
@@ -156,7 +159,10 @@ export function applyStorageStatsToDashboardDom() {
 
 export async function refreshDynamicStorageStatsFromServer() {
   const cfg = await callBackendApi("/api/config");
-  if (cfg) appState.serverConfig = { ...appState.serverConfig, ...cfg };
+  if (cfg) {
+    appState.serverConfig = { ...appState.serverConfig, ...cfg };
+    window.__PORTAL_PASS_CUTOFF = Number(appState.serverConfig.passScoreCutoff || 65);
+  }
   return appState.serverConfig;
 }
 

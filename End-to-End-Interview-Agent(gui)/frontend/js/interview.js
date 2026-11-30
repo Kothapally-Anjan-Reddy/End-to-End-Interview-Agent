@@ -18,6 +18,8 @@ import { navigateToCandidateRoute, renderEntireApp } from "./router.js";
 import {
   appBelongsToCurrentCandidate,
   appState,
+  getPassScoreCutoff,
+  isAutomaticMode,
   recordProctorIncident,
   recordSessionMilestone,
   resetProctorTelemetry,
@@ -372,6 +374,17 @@ export function renderOnboardingSlideState() {
   const p1 = document.getElementById("slidePill1");
   const p2 = document.getElementById("slidePill2");
   const p3 = document.getElementById("slidePill3");
+
+  const ruleTitleEl = document.getElementById("slide2AttemptRuleTitle");
+  const ruleDescEl = document.getElementById("slide2AttemptRuleDesc");
+  if (ruleTitleEl && ruleDescEl && appState.activeInterviewRole) {
+    const isOneTime =
+      String(appState.activeInterviewRole.attemptPolicy || "ONE_TIME").toUpperCase() === "ONE_TIME";
+    ruleTitleEl.textContent = isOneTime ? "One-Time Attempt Only" : "Unlimited Retakes Track";
+    ruleDescEl.textContent = isOneTime
+      ? "This official track allows only 1 application/interview attempt per user account."
+      : "This track supports unlimited attempts; every completed scorecard stays saved in your Results.";
+  }
 
   s1.style.display = appState.onboardingSlideIndex === 1 ? "block" : "none";
   s2.style.display = appState.onboardingSlideIndex === 2 ? "block" : "none";
@@ -2030,15 +2043,27 @@ async function triggerProctoringViolationAutoSubmit(violationReason) {
     app.reasoningTraceLog = [...appState.sessionReasoningTraces];
     app.completedAtIso = new Date().toISOString();
     appState.selectedCandidateAttemptId = app.id;
-    savePortalDatabase();
-    sendLifecycleEmail("INTERVIEW_COMPLETED", {
-      candidateEmail: app.candidateEmail,
-      candidateName: app.fullName,
-      roleTitle: appState.activeInterviewRole?.title || "Role",
-      difficultyLevel: appState.activeInterviewRole?.level || "Medium",
-      flagged: true,
-      violationReason
-    });
+    await savePortalDatabase();
+
+    if (isAutomaticMode()) {
+      try {
+        const finRes = await callBackendApi("/api/automatic/finalize-interview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ applicationId: app.id })
+        });
+        if (finRes?.application) Object.assign(app, finRes.application);
+      } catch {}
+    } else {
+      sendLifecycleEmail("INTERVIEW_COMPLETED", {
+        candidateEmail: app.candidateEmail,
+        candidateName: app.fullName,
+        roleTitle: appState.activeInterviewRole?.title || "Role",
+        difficultyLevel: appState.activeInterviewRole?.level || "Medium",
+        flagged: true,
+        violationReason
+      });
+    }
   }
 
   appState.activeInterviewAppId = null;
@@ -2404,7 +2429,8 @@ async function completeCleanInterviewAttempt() {
       stage1ResumeScore !== null
         ? Math.round(0.3 * stage1ResumeScore + 0.7 * interviewResponseScore)
         : interviewResponseScore;
-    let decision = total >= 75 ? "Selected" : total >= 60 ? "Waitlisted" : "Not Selected";
+    const passCutoff = getPassScoreCutoff();
+    let decision = total >= passCutoff ? "Selected" : "Not Selected";
 
     const evalData = await callBackendApi("/api/gemini/evaluate-attempt", {
       method: "POST",
@@ -2476,23 +2502,38 @@ async function completeCleanInterviewAttempt() {
     app.completedAtIso = new Date().toISOString();
     appState.selectedCandidateAttemptId = app.id;
     await savePortalDatabase();
-    sendLifecycleEmail(
-      "INTERVIEW_COMPLETED",
-      {
-        candidateEmail: app.candidateEmail,
-        candidateName: app.fullName,
-        roleTitle: appState.activeInterviewRole?.title || "Role",
-        difficultyLevel: appState.activeInterviewRole?.level || "Medium",
-        flagged: false
-      },
-      "Interview recorded"
-    );
+    if (isAutomaticMode()) {
+      try {
+        const finRes = await callBackendApi("/api/automatic/finalize-interview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ applicationId: app.id })
+        });
+        if (finRes?.application) Object.assign(app, finRes.application);
+      } catch {}
+    } else {
+      sendLifecycleEmail(
+        "INTERVIEW_COMPLETED",
+        {
+          candidateEmail: app.candidateEmail,
+          candidateName: app.fullName,
+          roleTitle: appState.activeInterviewRole?.title || "Role",
+          difficultyLevel: appState.activeInterviewRole?.level || "Medium",
+          flagged: false
+        },
+        "Interview recorded"
+      );
+    }
   }
 
   appState.activeInterviewAppId = null;
   appState.activeInterviewRole = null;
 
-  showToast("Thank you for attending! Responses recorded — further details will arrive here in app and via email.");
+  showToast(
+    isAutomaticMode()
+      ? "Interview finalized! Scorecard & pass decision released to your Results and email."
+      : "Thank you for attending! Responses recorded — further details will arrive here in app and via email."
+  );
   navigateToCandidateRoute("results");
 }
 

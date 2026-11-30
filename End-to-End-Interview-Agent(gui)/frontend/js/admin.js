@@ -1772,7 +1772,7 @@ export function renderAdminReportsView() {
   ).length;
   const passedCount = roleApps.filter((a) => formatCandidateOutcomeBadge(a).passed).length;
 
-  const scoreCutoff = Number(appState.adminReportScoreCutoff ?? 80);
+  const scoreCutoff = Number(appState.adminReportScoreCutoff ?? appState.serverConfig?.passScoreCutoff ?? 65);
   const filterEnabled = appState.adminReportFilterEnabled !== false;
   if (!appState.adminReportSelectedByRole) appState.adminReportSelectedByRole = {};
   if (!Array.isArray(appState.adminReportSelectedByRole[role.id])) {
@@ -2796,6 +2796,7 @@ export function wireAdminEvents() {
     const category = document.getElementById("newRoleCategory").value.trim();
     const level = document.getElementById("newRoleLevel").value;
     const questionCount = parseInt(document.getElementById("newRoleQuestionCount").value, 10) || 5;
+    const attemptPolicy = document.getElementById("newRoleAttemptPolicy")?.value === "UNLIMITED" ? "UNLIMITED" : "ONE_TIME";
     const includeCoding = document.getElementById("newRoleIncludeCoding").checked;
     const skillsRaw = document.getElementById("newRoleSkills").value.trim();
     const description = document.getElementById("newRoleDesc").value.trim();
@@ -2831,6 +2832,7 @@ export function wireAdminEvents() {
       title,
       category,
       level,
+      attemptPolicy,
       resumeRatioPct: ratio.resumePct,
       unknownRatioPct: ratio.unknownPct,
       questionCount,

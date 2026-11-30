@@ -77,7 +77,7 @@ import {
   showToast
 } from "./utils.js";
 
-const PARTIAL_VERSION = "20261130_13";
+const PARTIAL_VERSION = "20261130_14";
 
 async function mountHtmlPartials() {
   const viewsMount = document.getElementById("appViewsMount");

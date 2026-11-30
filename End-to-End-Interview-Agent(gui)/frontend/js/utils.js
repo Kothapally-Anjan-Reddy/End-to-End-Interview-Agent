@@ -280,19 +280,24 @@ export function formatCandidateOutcomeBadge(app) {
   if (app.flagged || app.status === "ATTEMPT_FLAGGED") {
     return { label: "Fail • Flagged", chipClass: "danger", passed: false };
   }
-  if (app.status === "REJECTED") {
-    return { label: "Rejected", chipClass: "danger", passed: false };
+  if (app.status === "REJECTED" || app.status === "STAGE1_REJECTED_AUTO") {
+    return {
+      label: app.status === "STAGE1_REJECTED_AUTO" ? "Below Cutoff" : "Rejected",
+      chipClass: "danger",
+      passed: false
+    };
   }
   if (app.status === "ATTEMPT_COMPLETED") {
     const dec = String(app.selectionDecision || "").toLowerCase();
     const scoreNum = typeof app.totalScore === "number" ? app.totalScore : -1;
+    const passCutoff = Number(window.__PORTAL_PASS_CUTOFF || 65);
     const isPass =
       dec.includes("select") ||
       dec.includes("pass") ||
       dec.includes("shortlist") ||
       dec.includes("strong") ||
       dec.includes("recommend") ||
-      (scoreNum >= 60 && !dec.includes("reject") && !dec.includes("not"));
+      (scoreNum >= passCutoff && !dec.includes("reject") && !dec.includes("not"));
     if (isPass) {
       return {
         label: app.selectionDecision ? `Pass • ${app.selectionDecision}` : "Pass",
@@ -349,15 +354,18 @@ export function evaluateInterviewAccessWindow(app, role, nowMs = Date.now()) {
       reason: "Attempt locked due to proctoring violations."
     };
   }
-  if (app.status === "REJECTED") {
+  if (app.status === "REJECTED" || app.status === "STAGE1_REJECTED_AUTO") {
     return {
       allowed: false,
       mode: "FLEXIBLE",
-      state: "REJECTED",
+      state: app.status,
       startIso: null,
       endIso: null,
       countdownTargetIso: null,
-      reason: "Application declined."
+      reason:
+        app.status === "STAGE1_REJECTED_AUTO"
+          ? "Stage-1 resume match fell below the 40% cutoff."
+          : "Application declined."
     };
   }
   if (app.status !== "APPROVED_FOR_INTERVIEW") {

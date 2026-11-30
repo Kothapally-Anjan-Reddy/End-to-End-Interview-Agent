@@ -15,7 +15,10 @@ import {
   appState,
   clearPortalAuthSession,
   getActiveCandidateObject,
+  getAutoResumeMinFit,
+  getPassScoreCutoff,
   getReadNotificationIds,
+  isAutomaticMode,
   markAllNotificationsAsRead,
   markNotificationAsRead,
   portalSyncBus,
@@ -301,6 +304,7 @@ export async function renderCandidateNotificationsWidget(cand, myApps, silent = 
   const eventLabelMap = {
     WELCOME_REGISTRATION: "Account Created",
     IDENTITY_REVIEW_REQUIRED: "Re-Verification",
+    STAGE1_BELOW_CUTOFF: "Screening Below Cutoff",
     APPLICATION_SUBMITTED: "Application Received",
     APPLICATION_APPROVED: "Application Approved",
     INTERVIEW_DEADLINE_SET: "Deadline Set",
@@ -462,6 +466,47 @@ export function openQuickProfileModal() {
   modal.style.display = "flex";
 }
 
+export function isRoleOneTimePolicy(role) {
+  return String(role?.attemptPolicy || "ONE_TIME").trim().toUpperCase() === "ONE_TIME";
+}
+
+export function getRoleAttemptStatusForCandidate(role, myApps = []) {
+  const roleApps = (myApps || [])
+    .filter((a) => a.roleId === role?.id)
+    .sort((a, b) => Date.parse(b.submittedAtIso || 0) - Date.parse(a.submittedAtIso || 0));
+  const activeApp = roleApps.find((a) =>
+    ["APPROVED_FOR_INTERVIEW", "PENDING_ADMIN_VERIFICATION", "IDENTITY_REVIEW_REQUIRED"].includes(a.status)
+  );
+  const oneTime = isRoleOneTimePolicy(role);
+  const canApply = oneTime ? roleApps.length === 0 : !activeApp;
+  return {
+    oneTime,
+    roleApps,
+    attemptCount: roleApps.length,
+    activeApp: activeApp || null,
+    latestApp: roleApps[0] || null,
+    canApply
+  };
+}
+
+function isAppResultReleased(app, role) {
+  return Boolean(app?.resultsReleasedAuto) || role?.status === "COMPLETED_RESULTS_RELEASED";
+}
+
+function computeCandidateAttemptIndexMap(apps = []) {
+  const counts = {};
+  const map = {};
+  const chrono = apps
+    .slice()
+    .sort((a, b) => Date.parse(a.submittedAtIso || 0) - Date.parse(b.submittedAtIso || 0));
+  chrono.forEach((a) => {
+    const rid = a.roleId || "_";
+    counts[rid] = (counts[rid] || 0) + 1;
+    map[a.id] = counts[rid];
+  });
+  return map;
+}
+
 export function openQuickRoleDetailModal(roleId) {
   const role = (appState.portalState?.roles || []).find((r) => r.id === roleId);
   const cand = getActiveCandidateObject();
@@ -474,11 +519,16 @@ export function openQuickRoleDetailModal(roleId) {
   const actionBtn = document.getElementById("quickRolePrimaryActionBtn");
   if (!modal || !bodyEl) return;
 
-  const myApp = (appState.portalState?.applications || []).find(
-    (a) => a.roleId === role.id && appBelongsToCurrentCandidate(a, cand)
+  const myApps = (appState.portalState?.applications || []).filter((a) =>
+    appBelongsToCurrentCandidate(a, cand)
   );
+  const att = getRoleAttemptStatusForCandidate(role, myApps);
+  const minFit = getAutoResumeMinFit();
+  const passCut = getPassScoreCutoff();
 
-  if (catEl) catEl.textContent = `${role.category} • ${role.level}`;
+  if (catEl) {
+    catEl.textContent = `${role.category} • ${role.level} • ${att.oneTime ? "One-Time Attempt" : "Unlimited Retakes"}`;
+  }
   if (titleEl) titleEl.textContent = role.title;
 
   const ratioMap = {
@@ -491,6 +541,7 @@ export function openQuickRoleDetailModal(roleId) {
     <p style="font-size:13.5px;color:var(--text-base);line-height:1.55;">${escapeHtml(role.description)}</p>
 
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">
+      <span class="chip ${att.oneTime ? "amber" : "emerald"}">${att.oneTime ? "One-Time Attempt Only" : `Unlimited Retakes (${att.attemptCount} applied)`}</span>
       ${(role.skills || []).map((s) => `<span class="chip violet">${escapeHtml(s)}</span>`).join("")}
     </div>
 
@@ -507,20 +558,20 @@ export function openQuickRoleDetailModal(roleId) {
   `;
 
   if (actionBtn) {
-    if (!myApp && role.status === "OPEN_FOR_APPLICATIONS") {
-      actionBtn.textContent = "Apply Now →";
+    if (att.activeApp?.status === "APPROVED_FOR_INTERVIEW") {
+      actionBtn.textContent = "Start Interview →";
+      actionBtn.onclick = () => {
+        modal.style.display = "none";
+        beginOnboardingCb(att.activeApp.id);
+      };
+    } else if (att.canApply && role.status === "OPEN_FOR_APPLICATIONS") {
+      actionBtn.textContent = att.attemptCount > 0 ? "Apply Again / Retake →" : "Apply Now →";
       actionBtn.onclick = () => {
         modal.style.display = "none";
         openRoleApplicationModal(role.id);
       };
-    } else if (myApp?.status === "APPROVED_FOR_INTERVIEW") {
-      actionBtn.textContent = "Start Interview →";
-      actionBtn.onclick = () => {
-        modal.style.display = "none";
-        beginOnboardingCb(myApp.id);
-      };
     } else {
-      actionBtn.textContent = "View My Applications";
+      actionBtn.textContent = `View My Applications (${att.attemptCount})`;
       actionBtn.onclick = () => {
         modal.style.display = "none";
         navigateToCandidateRoute("applications");
@@ -552,7 +603,7 @@ function renderCandidateRightRail(cand, myApps, openRoles) {
   );
   const hasEvaluated = myApps.some((a) => {
     const r = (appState.portalState?.roles || []).find((x) => x.id === a.roleId);
-    return a.status === "ATTEMPT_COMPLETED" && r?.status === "COMPLETED_RESULTS_RELEASED";
+    return (a.status === "ATTEMPT_COMPLETED" || a.status === "ATTEMPT_FLAGGED") && isAppResultReleased(a, r);
   });
 
   const milestones = [
@@ -776,14 +827,24 @@ export function renderCandidateApplicationsView() {
     statusSelect.value = appState.candidateAppFilterStatus || "ALL";
   }
 
-  const filteredApps = myApps.filter((app) => {
-    const f = appState.candidateAppFilterStatus || "ALL";
-    if (f === "ALL") return true;
-    if (f === "APPROVED") return app.status === "APPROVED_FOR_INTERVIEW";
-    if (f === "PENDING") return app.status === "PENDING_ADMIN_VERIFICATION" || app.status === "IDENTITY_REVIEW_REQUIRED";
-    if (f === "COMPLETED") return app.status === "ATTEMPT_COMPLETED" || app.status === "ATTEMPT_FLAGGED";
-    return true;
-  });
+  const attemptIndexById = computeCandidateAttemptIndexMap(myApps);
+  const filteredApps = myApps
+    .filter((app) => {
+      const f = appState.candidateAppFilterStatus || "ALL";
+      if (f === "ALL") return true;
+      if (f === "APPROVED") return app.status === "APPROVED_FOR_INTERVIEW";
+      if (f === "PENDING") return app.status === "PENDING_ADMIN_VERIFICATION" || app.status === "IDENTITY_REVIEW_REQUIRED";
+      if (f === "COMPLETED") {
+        return (
+          app.status === "ATTEMPT_COMPLETED" ||
+          app.status === "ATTEMPT_FLAGGED" ||
+          app.status === "STAGE1_REJECTED_AUTO"
+        );
+      }
+      return true;
+    })
+    .slice()
+    .sort((a, b) => Date.parse(b.submittedAtIso || 0) - Date.parse(a.submittedAtIso || 0));
 
   const appsGrid = document.getElementById("candidateApplicationsGrid");
   if (!appsGrid) return;
@@ -822,10 +883,20 @@ export function renderCandidateApplicationsView() {
       } else if (app.status === "REJECTED") {
         statusBadge = `<span class="chip danger">Declined</span>`;
         actionHtml = `<span style="font-size:12px;color:var(--danger);">Application not approved</span>`;
+      } else if (app.status === "STAGE1_REJECTED_AUTO") {
+        const fitPct = app.resumeScore ?? app.resumeMatchAnalysis?.matchPercentage ?? 0;
+        const minFitReq = getAutoResumeMinFit();
+        statusBadge = `<span class="chip danger">Below ${minFitReq}% Fit (${fitPct}%)</span>`;
+        actionHtml = `<span style="font-size:12px;color:var(--danger);font-weight:600;">Stage-1 resume match (${fitPct}%) fell below ${minFitReq}%. ${isRoleOneTimePolicy(role) ? "One-Time limit used." : "Retake anytime after strengthening your resume."}</span>`;
       } else if (app.status === "APPROVED_FOR_INTERVIEW") {
         const win = evaluateInterviewAccessWindow(app, role);
+        const ticketPassLink = app.scheduledSlot?.confirmationHtmlFile
+          ? ` (<a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(app.scheduledSlot.confirmationHtmlFile)}`))}" target="_blank" style="color:var(--accent);">Pass &nearr;</a>)`
+          : app.scheduledSlot?.confirmationId
+          ? ` (<strong>${escapeHtml(app.scheduledSlot.confirmationId)}</strong>)`
+          : "";
         const ticketPassHtml = app.scheduledSlot?.displayLabel
-          ? `<div style="font-size:11.5px;color:var(--accent);margin-bottom:6px;">Ticket: <strong>${escapeHtml(app.scheduledSlot.displayLabel)}</strong> (<a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(app.scheduledSlot.confirmationHtmlFile || "")}`))}" target="_blank" style="color:var(--accent);">Pass &nearr;</a>)</div>`
+          ? `<div style="font-size:11.5px;color:var(--accent);margin-bottom:6px;">Ticket: <strong>${escapeHtml(app.scheduledSlot.displayLabel)}</strong>${ticketPassLink}</div>`
           : "";
 
         if (win.state === "CLOSED_ROLE" || win.state === "EXPIRED") {
@@ -867,7 +938,7 @@ export function renderCandidateApplicationsView() {
         }
       } else if (app.status === "ATTEMPT_COMPLETED") {
         statusBadge = `<span class="chip violet">Completed</span>`;
-        if (role.status === "COMPLETED_RESULTS_RELEASED") {
+        if (isAppResultReleased(app, role)) {
           actionHtml = `
             <button type="button" class="btn btn-primary view-released-result-btn" data-appid="${escapeHtml(app.id)}">
               View Results
@@ -877,8 +948,10 @@ export function renderCandidateApplicationsView() {
           actionHtml = `<span class="chip emerald">Submitted • Awaiting Results Release</span>`;
         }
       } else if (app.status === "ATTEMPT_FLAGGED") {
-        statusBadge = `<span class="chip danger">Flagged (Copied)</span>`;
-        actionHtml = `<span class="chip danger">Attempt Locked</span>`;
+        statusBadge = `<span class="chip danger">Flagged (Violations)</span>`;
+        actionHtml = isAppResultReleased(app, role)
+          ? `<button type="button" class="btn btn-secondary view-released-result-btn" data-appid="${escapeHtml(app.id)}">Inspect Flag Report</button>`
+          : `<span class="chip danger">Attempt Locked</span>`;
       }
 
       const countdownBanner =
@@ -904,7 +977,7 @@ export function renderCandidateApplicationsView() {
               </div>
             </div>
             <div style="font-size:16px;font-weight:700;letter-spacing:-0.015em;">${escapeHtml(role.title)}</div>
-            <div style="font-size:12px;color:var(--accent);font-weight:600;">${escapeHtml(role.level)} &bull; ${escapeHtml(app.candidateEmail || "")}</div>
+            <div style="font-size:12px;color:var(--accent);font-weight:600;">${escapeHtml(role.level)} &bull; Attempt #${attemptIndexById[app.id] || 1} (${isRoleOneTimePolicy(role) ? "One-Time" : "Unlimited"}) &bull; ${escapeHtml(app.candidateEmail || "")}</div>
             <div style="font-size:12.5px;color:var(--text-muted);">${escapeHtml(role.description)}</div>
             ${countdownBanner}
           </div>
@@ -943,10 +1016,6 @@ export function renderCandidateOpenRolesView() {
   const myApps = (appState.portalState.applications || []).filter((a) =>
     appBelongsToCurrentCandidate(a, cand)
   );
-  const myAppsByRole = {};
-  myApps.forEach((a) => {
-    myAppsByRole[a.roleId] = a;
-  });
 
   const openGrid = document.getElementById("openRolesCatalogGrid");
   const openRoles = (appState.portalState.roles || []).filter(
@@ -1006,12 +1075,21 @@ export function renderCandidateOpenRolesView() {
   openGrid.innerHTML = visibleOpenRoles
     .map((role, idx) => {
       const tileTone = CARD_TILE_VARIANTS[(idx + 1) % CARD_TILE_VARIANTS.length];
-      const existingApp = myAppsByRole[role.id];
-      const actionBtnHtml = !existingApp
-        ? `<button type="button" class="btn btn-primary open-apply-modal-btn" data-roleid="${escapeHtml(role.id)}">
-             Apply Now
-           </button>`
-        : `<span class="chip emerald">Applied</span>`;
+      const att = getRoleAttemptStatusForCandidate(role, myApps);
+      const policyChipHtml = att.oneTime
+        ? `<span class="chip amber" title="Strictly 1 application per user">One-Time Attempt</span>`
+        : `<span class="chip emerald" title="Unlimited attempts; prior scorecards stay preserved">Unlimited${att.attemptCount > 0 ? ` (${att.attemptCount})` : ""}</span>`;
+      let actionBtnHtml = "";
+      if (att.activeApp?.status === "APPROVED_FOR_INTERVIEW") {
+        actionBtnHtml = `<button type="button" class="btn btn-emerald launch-open-role-interview-btn" data-appid="${escapeHtml(att.activeApp.id)}">Start Interview</button>`;
+      } else if (att.activeApp) {
+        actionBtnHtml = `<span class="chip amber">Pending Verification</span>`;
+      } else if (att.canApply) {
+        const applyLabel = att.attemptCount > 0 ? `Apply Again (#${att.attemptCount + 1})` : "Apply Now";
+        actionBtnHtml = `<button type="button" class="btn btn-primary open-apply-modal-btn" data-roleid="${escapeHtml(role.id)}">${applyLabel}</button>`;
+      } else {
+        actionBtnHtml = `<span class="chip emerald">Attempt Used • One-Time</span>`;
+      }
 
       return `
         <div class="course-card">
@@ -1020,7 +1098,8 @@ export function renderCandidateOpenRolesView() {
               <div class="nx-icon-tile ${tileTone}" aria-hidden="true">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
               </div>
-              <div style="display:flex;align-items:center;gap:6px;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                ${policyChipHtml}
                 <span class="chip violet">${escapeHtml(role.category)}</span>
                 <button type="button" class="nx-round-arrow-btn quick-role-preview-btn" data-roleid="${escapeHtml(role.id)}" title="Preview Role Popup">&rarr;</button>
               </div>
@@ -1049,6 +1128,12 @@ export function renderCandidateOpenRolesView() {
     });
   });
 
+  openGrid.querySelectorAll(".launch-open-role-interview-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      beginOnboardingCb(btn.getAttribute("data-appid"));
+    });
+  });
+
   openGrid.querySelectorAll(".quick-role-preview-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       openQuickRoleDetailModal(btn.getAttribute("data-roleid"));
@@ -1074,8 +1159,21 @@ export function openRoleApplicationModal(roleId) {
   const cand = getActiveCandidateObject();
   if (!role || !cand) return;
 
+  const myApps = (appState.portalState.applications || []).filter((a) =>
+    appBelongsToCurrentCandidate(a, cand)
+  );
+  const att = getRoleAttemptStatusForCandidate(role, myApps);
+  if (!att.canApply) {
+    showToast(
+      att.oneTime
+        ? "This role allows only one attempt per candidate."
+        : "You already have an active application ready for this role."
+    );
+    return;
+  }
+
   document.getElementById("appModalRoleId").value = role.id;
-  document.getElementById("appModalRoleTitle").textContent = `Apply — ${role.title}`;
+  document.getElementById("appModalRoleTitle").textContent = `Apply — ${role.title}${att.attemptCount > 0 ? ` (Attempt #${att.attemptCount + 1})` : ""}`;
 
   appState.pendingAppPhotoDataUrl = "";
   appState.hasUploadedOrCapturedAppPhoto = false;
@@ -1121,11 +1219,19 @@ export function renderCandidateResultsView() {
   const listEl = document.getElementById("pastTestsListContainer");
   const detailEl = document.getElementById("selectedTestResultDetail");
 
-  const writtenApps = appState.portalState.applications.filter(
-    (a) =>
-      appBelongsToCurrentCandidate(a, cand) &&
-      (a.status === "ATTEMPT_COMPLETED" || a.status === "ATTEMPT_FLAGGED")
+  const writtenApps = appState.portalState.applications
+    .filter(
+      (a) =>
+        appBelongsToCurrentCandidate(a, cand) &&
+        (a.status === "ATTEMPT_COMPLETED" || a.status === "ATTEMPT_FLAGGED")
+    )
+    .slice()
+    .sort((a, b) => Date.parse(b.completedAtIso || b.submittedAtIso || 0) - Date.parse(a.completedAtIso || a.submittedAtIso || 0));
+
+  const myAllApps = (appState.portalState.applications || []).filter((a) =>
+    appBelongsToCurrentCandidate(a, cand)
   );
+  const attemptIndexById = computeCandidateAttemptIndexMap(myAllApps);
 
   if (writtenApps.length === 0) {
     listEl.innerHTML = `
@@ -1147,20 +1253,20 @@ export function renderCandidateResultsView() {
   listEl.innerHTML = writtenApps
     .map((app) => {
       const role = appState.portalState.roles.find((r) => r.id === app.roleId);
-      const isReleased = role?.status === "COMPLETED_RESULTS_RELEASED";
+      const isReleased = isAppResultReleased(app, role);
       const isSelected = app.id === appState.selectedCandidateAttemptId;
+      const attemptNum = attemptIndexById[app.id] || 1;
+      const statusChipHtml = app.flagged
+        ? `<span class="chip danger">Flagged (Violations)</span>`
+        : isReleased
+        ? `<span class="chip ${String(app.selectionDecision || "").toLowerCase().includes("selected") && !String(app.selectionDecision || "").toLowerCase().includes("not") ? "emerald" : "danger"}">${escapeHtml(app.selectionDecision)}</span>`
+        : `<span class="chip amber">Under Review</span>`;
 
       return `
         <div class="course-card" style="cursor:pointer;border-color:${isSelected ? "var(--border-focus)" : "var(--border-subtle)"}" data-select-attempt="${escapeHtml(app.id)}">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            ${
-              app.flagged
-                ? `<span class="chip danger">Flagged (Copied)</span>`
-                : isReleased
-                ? `<span class="chip emerald">${escapeHtml(app.selectionDecision)}</span>`
-                : `<span class="chip amber">Under Review</span>`
-            }
-            <span style="font-size:11.5px;color:var(--text-muted);">${new Date(app.completedAtIso).toLocaleDateString()}</span>
+            ${statusChipHtml}
+            <span style="font-size:11.5px;color:var(--text-muted);">#${attemptNum} &bull; ${new Date(app.completedAtIso).toLocaleDateString()}</span>
           </div>
           <div style="font-size:16px;font-weight:700;margin-top:4px;">${escapeHtml(role?.title || "Role")}</div>
           <div style="font-size:12.5px;color:var(--text-muted);display:flex;justify-content:space-between;">
@@ -1191,7 +1297,7 @@ export function renderCandidateResultsView() {
   const activeApp = writtenApps.find((a) => a.id === appState.selectedCandidateAttemptId);
   if (!activeApp) return;
   const role = appState.portalState.roles.find((r) => r.id === activeApp.roleId);
-  const isReleased = role?.status === "COMPLETED_RESULTS_RELEASED";
+  const isReleased = isAppResultReleased(activeApp, role);
 
   if (activeApp.flagged) {
     detailEl.innerHTML = `
@@ -1202,7 +1308,9 @@ export function renderCandidateResultsView() {
           Reason: ${escapeHtml(activeApp.violationReason)}
         </p>
         <p style="font-size:12.5px;color:var(--text-muted);margin-top:6px;">
-          This attempt was terminated and locked. Retakes are not permitted.
+          ${isRoleOneTimePolicy(role)
+            ? "This one-time attempt was terminated and locked. Retakes are not permitted."
+            : "This attempt was terminated and flagged. Since this track allows unlimited attempts, you may apply for a new session from Open Roles."}
         </p>
       </div>
     `;
@@ -1583,6 +1691,24 @@ export function wireCandidateEvents() {
       submitBtn.textContent = "Submit Application";
     }
 
+    const targetRole = appState.portalState.roles.find((r) => r.id === roleId);
+    const currentCandApps = (appState.portalState.applications || []).filter((a) =>
+      appBelongsToCurrentCandidate(a, cand)
+    );
+    const policyCheck = getRoleAttemptStatusForCandidate(targetRole, currentCandApps);
+    if (!policyCheck.canApply) {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Submit Application";
+      }
+      showToast(
+        policyCheck.oneTime
+          ? "This role permits only one application per user."
+          : "You already have an active pending/approved application for this role."
+      );
+      return;
+    }
+
     const newApp = {
       id: `app_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       roleId,
@@ -1600,6 +1726,10 @@ export function wireCandidateEvents() {
       skills,
       resumeProjects,
       resumeMatchAnalysis,
+      resumeScore:
+        typeof resumeMatchAnalysis?.matchPercentage === "number"
+          ? Math.round(resumeMatchAnalysis.matchPercentage)
+          : null,
       photoDataUrl: appState.pendingAppPhotoDataUrl,
       status: "PENDING_ADMIN_VERIFICATION",
       submittedAtIso: new Date().toISOString()
@@ -1610,6 +1740,34 @@ export function wireCandidateEvents() {
       cand.photoDataUrl = appState.pendingAppPhotoDataUrl;
     }
     await savePortalDatabase();
+
+    if (isAutomaticMode()) {
+      let autoToast = "Application screened by AI!";
+      try {
+        const autoRes = await callBackendApi("/api/automatic/process-application", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ applicationId: newApp.id })
+        });
+        if (autoRes?.application) {
+          const idx = appState.portalState.applications.findIndex((a) => a.id === newApp.id);
+          if (idx >= 0) appState.portalState.applications[idx] = autoRes.application;
+          try {
+            localStorage.setItem(STORAGE_KEY_V7, JSON.stringify(appState.portalState));
+          } catch {}
+        }
+        autoToast = autoRes?.approved
+          ? `Resume match ${autoRes.matchPercentage}% (>= ${autoRes.minRequired}%). Auto-approved! Start your interview from My Applications.`
+          : `Resume match ${autoRes?.matchPercentage ?? 0}% (< ${autoRes?.minRequired ?? getAutoResumeMinFit()}% cutoff). Interview stays locked; explore Unlimited tracks anytime.`;
+      } catch (err) {
+        autoToast = `Application saved, but automatic screening encountered an issue: ${err?.message || "retry later"}`;
+      }
+      closeRoleApplicationModal();
+      renderEntireApp();
+      showToast(autoToast);
+      return;
+    }
+
     closeRoleApplicationModal();
     renderEntireApp();
     sendLifecycleEmail(

@@ -42,7 +42,11 @@ export const appState = {
     databaseUrlMasked: "localhost:5432/institute_ai_interview",
     storageUsedMb: 0.04,
     maxStorageMb: 1024,
-    storageWarnThresholdPct: 80
+    storageWarnThresholdPct: 80,
+    portalMode: "automatic",
+    isAutomaticMode: true,
+    autoResumeMinFit: 40,
+    passScoreCutoff: 65
   },
 
   activePortalRole: null, // "CANDIDATE" | "ADMIN" | null
@@ -61,8 +65,8 @@ export const appState = {
   activeAdminRoute: "dashboard",
   adminAppFilterRole: "ALL",
   adminVerifyAttemptFilter: "ALL",
-  adminVerifyMinFitPct: 50,
-  adminReportScoreCutoff: 80,
+  adminVerifyMinFitPct: 40,
+  adminReportScoreCutoff: 65,
   adminReportFilterEnabled: true,
   adminReportSelectedByRole: {},
   routeHistoryStack: [],
@@ -441,6 +445,20 @@ export function clearPortalAuthSession() {
   } catch {}
 }
 
+export function isAutomaticMode() {
+  return String(appState.serverConfig?.portalMode || "automatic").toLowerCase() === "automatic";
+}
+
+export function getAutoResumeMinFit() {
+  const n = Number(appState.serverConfig?.autoResumeMinFit);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 40;
+}
+
+export function getPassScoreCutoff() {
+  const n = Number(appState.serverConfig?.passScoreCutoff);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : 65;
+}
+
 export function restorePortalAuthSession() {
   let saved = null;
   try {
@@ -453,6 +471,10 @@ export function restorePortalAuthSession() {
   const hash = String(window.location.hash || "");
 
   if (saved.activePortalRole === "ADMIN") {
+    if (isAutomaticMode()) {
+      clearPortalAuthSession();
+      return false;
+    }
     appState.activePortalRole = "ADMIN";
     appState.currentCandidateEmail = null;
     appState.currentCandidateSessionHash = null;

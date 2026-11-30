@@ -14,6 +14,7 @@ import {
   appState,
   clearPortalAuthSession,
   getActiveCandidateObject,
+  isAutomaticMode,
   resolveCandidateAvatarPhotoUrl,
   savePortalAuthSession,
   syncSettingsControlsDom
@@ -191,6 +192,13 @@ export function navigateToCandidateRoute(routeKey, pushHistory = true) {
 }
 
 export function navigateToAdminRoute(routeKey, pushHistory = true) {
+  if (isAutomaticMode()) {
+    showToast("Administrator console is disabled in public automatic deployment mode.");
+    appState.activePortalRole = null;
+    clearPortalAuthSession();
+    renderEntireApp();
+    return;
+  }
   closeTransientMenus();
   const cleanRoute = normalizeAdminRouteKey(routeKey);
   if (
@@ -439,6 +447,11 @@ export function renderEntireApp() {
     const el = document.getElementById(id);
     if (el) el.style.display = "none";
   });
+
+  if (appState.activePortalRole === "ADMIN" && isAutomaticMode()) {
+    appState.activePortalRole = null;
+    clearPortalAuthSession();
+  }
 
   if (!appState.activePortalRole) {
     rootContainer?.classList.add("auth-only-mode");
