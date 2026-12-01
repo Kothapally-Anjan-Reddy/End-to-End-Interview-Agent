@@ -278,7 +278,7 @@ export async function renderCandidateNotificationsWidget(cand, myApps, silent = 
   }
   if (!data) return;
 
-  const items = data?.notifications || [];
+  const items = (data?.notifications || []).filter((m) => m?.eventType !== "EMAIL_VERIFICATION");
   appState.candidateNotificationsCache = items;
   renderNotificationCenter();
 
@@ -302,7 +302,7 @@ export async function renderCandidateNotificationsWidget(cand, myApps, silent = 
   }
 
   const eventLabelMap = {
-    WELCOME_REGISTRATION: "Account Created",
+    WELCOME_REGISTRATION: "Welcome Member",
     IDENTITY_REVIEW_REQUIRED: "Re-Verification",
     STAGE1_BELOW_CUTOFF: "Screening Below Cutoff",
     APPLICATION_SUBMITTED: "Application Received",
@@ -321,9 +321,12 @@ export async function renderCandidateNotificationsWidget(cand, myApps, silent = 
         "SENT_VIA_SMTP_RELAY",
         "SENT_VIA_GMAIL_SMTP"
       ].includes(m.status);
+      const isWelcome = m.status === "SYSTEM_WELCOME";
       const isError = String(m.status || "").includes("ERROR");
-      const badgeCls = isDelivered ? "emerald" : isError ? "danger" : "amber";
-      const badgeText = isDelivered
+      const badgeCls = isDelivered || isWelcome ? "emerald" : isError ? "danger" : "amber";
+      const badgeText = isWelcome
+        ? "Verified Member"
+        : isDelivered
         ? m.provider === "gmail"
           ? "Sent via Gmail"
           : "Dispatched (Check Inbox/Spam)"
@@ -368,11 +371,14 @@ export async function renderCandidateNotificationsWidget(cand, myApps, silent = 
     renderNotificationCenter();
     appState.lastCandidateNotifSig = "";
     renderCandidateNotificationsWidget(cand, myApps, true);
-    const previewUrl = apiUrl(`/api/email/preview/${encodeURIComponent(m.previewHtmlFile || "")}`);
+    const previewUrl = m.previewHtmlFile
+      ? apiUrl(`/api/email/preview/${encodeURIComponent(m.previewHtmlFile)}`)
+      : "";
     openEmailPreviewModal(
       previewUrl,
       m.subject || "Placement Notification",
-      `Recipient: ${m.recipient || ""}`
+      `Recipient: ${m.recipient || ""}`,
+      m.htmlContent || ""
     );
   };
 

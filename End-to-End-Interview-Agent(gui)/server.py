@@ -80,7 +80,9 @@ from src.database import (
     save_state_to_db,
 )
 from src.email_service import (
+    build_email_content,
     list_email_logs,
+    send_email_background,
     send_email_sync,
     send_test_email_sync,
 )
@@ -406,9 +408,37 @@ async def api_candidate_notifications(emails: str = ""):
     all_logs = list_email_logs(120)
     matched = []
     for item in all_logs.get("recentEmails") or []:
+        if item.get("eventType") == "EMAIL_VERIFICATION":
+            continue
         rec = str(item.get("recipient") or "").strip().lower()
         if target_set and rec in target_set:
             matched.append(item)
+
+    if not matched and target_set:
+        state = load_state_from_db() or {}
+        cands = state.get("candidates") or {}
+        for em in target_set:
+            c_obj = cands.get(em)
+            if isinstance(c_obj, dict) and c_obj.get("emailVerified") is not False:
+                subj, _, html_doc = build_email_content(
+                    "WELCOME_REGISTRATION",
+                    {
+                        "candidateEmail": em,
+                        "candidateName": c_obj.get("fullName") or em.split("@")[0],
+                        "roleTitle": "Welcome Member",
+                    },
+                )
+                matched.append({
+                    "id": f"welcome_{em}",
+                    "eventType": "WELCOME_REGISTRATION",
+                    "recipient": em,
+                    "subject": subj,
+                    "status": "SYSTEM_WELCOME",
+                    "timestamp": c_obj.get("verifiedAtIso") or c_obj.get("lastLoginIso") or datetime.now().isoformat(timespec="seconds"),
+                    "htmlContent": html_doc,
+                })
+                break
+
     return {"count": len(matched), "notifications": matched[:30]}
 
 
@@ -1207,6 +1237,16 @@ async def route_verify_email_page(
         cand.pop("verificationToken", None)
         cands[clean_email] = cand
         save_state_to_db(state)
+
+    if not already_ok:
+        send_email_background(
+            "WELCOME_REGISTRATION",
+            {
+                "candidateEmail": clean_email,
+                "candidateName": cand.get("fullName") or clean_email.split("@")[0],
+                "roleTitle": "Welcome Member",
+            },
+        )
 
     final_redirect = f"{base_dest}{sep}verified=1&verified_email={quote(clean_email)}"
     html_out = _render_white_welcome_verification_page(

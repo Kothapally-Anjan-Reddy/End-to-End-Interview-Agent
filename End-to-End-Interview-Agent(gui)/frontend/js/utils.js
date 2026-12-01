@@ -56,7 +56,12 @@ export function showToast(msg) {
   }, 4500);
 }
 
-export function openEmailPreviewModal(previewUrl, subjectText = "Official Email Notification", metaText = "") {
+export function openEmailPreviewModal(
+  previewUrl,
+  subjectText = "Official Email Notification",
+  metaText = "",
+  inlineHtml = ""
+) {
   const modal = document.getElementById("emailPreviewModalBackdrop");
   const frame = document.getElementById("emailPreviewIframe");
   const subjEl = document.getElementById("emailPreviewModalSubject");
@@ -65,15 +70,32 @@ export function openEmailPreviewModal(previewUrl, subjectText = "Official Email 
   if (!modal || !frame) return;
   if (subjEl) subjEl.textContent = subjectText || "Official Email Notification";
   if (metaEl) metaEl.textContent = metaText || "";
-  if (linkEl) linkEl.href = previewUrl || "#";
-  frame.src = previewUrl || "about:blank";
+  if (previewUrl) {
+    frame.removeAttribute("srcdoc");
+    frame.src = previewUrl;
+    if (linkEl) {
+      linkEl.style.display = "inline-flex";
+      linkEl.href = previewUrl;
+    }
+  } else if (inlineHtml) {
+    frame.removeAttribute("src");
+    frame.srcdoc = inlineHtml;
+    if (linkEl) linkEl.style.display = "none";
+  } else {
+    frame.removeAttribute("srcdoc");
+    frame.src = "about:blank";
+    if (linkEl) linkEl.style.display = "none";
+  }
   modal.style.display = "flex";
 }
 
 export function closeEmailPreviewModal() {
   const modal = document.getElementById("emailPreviewModalBackdrop");
   const frame = document.getElementById("emailPreviewIframe");
-  if (frame) frame.src = "about:blank";
+  if (frame) {
+    frame.removeAttribute("srcdoc");
+    frame.src = "about:blank";
+  }
   if (modal) modal.style.display = "none";
 }
 
