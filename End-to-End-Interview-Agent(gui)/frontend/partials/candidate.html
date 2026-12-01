@@ -589,22 +589,74 @@
       </button>
     </div>
 
-    <form id="profileForm" class="form-grid-2" style="margin-top: 18px">
+    <div style="margin-top: 14px; padding: 11px 14px; border-radius: 10px; background: var(--bg-elevated); border: 1px solid var(--border-subtle); font-size: 12.5px; color: var(--text-muted);">
+      <strong style="color: var(--text-strong);">Build Your Portfolio:</strong> Any education, location, skills, or resume details you save here automatically pre-fill in future role applications. Empty fields stay blank cleanly for you to type per application.
+    </div>
+
+    <form id="profileForm" class="form-grid-2" style="margin-top: 16px">
       <div class="form-group">
         <label for="profFullName">Full Name</label>
-        <input type="text" id="profFullName" placeholder="Enter your full name" required />
+        <input type="text" id="profFullName" placeholder="e.g. Anjan Kumar" required />
       </div>
       <div class="form-group">
         <label for="profEmail">Email Address</label>
-        <input type="email" id="profEmail" placeholder="Enter your email address" />
+        <input type="email" id="profEmail" placeholder="e.g. candidate@gmail.com" />
       </div>
       <div class="form-group">
         <label for="profMobile">Mobile Number</label>
-        <input type="tel" id="profMobile" placeholder="+91 98765 43210" />
+        <input type="tel" id="profMobile" placeholder="e.g. +91 98765 43210" />
       </div>
       <div class="form-group">
-        <label for="profAddress">Residential Address</label>
-        <input type="text" id="profAddress" placeholder="Street, City, State, PIN" />
+        <label for="profCityState">City, State &amp; PIN</label>
+        <input type="text" id="profCityState" placeholder="e.g. Bengaluru, Karnataka 560001" />
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1">
+        <label for="profAddress">Residential Address (Place, Landmark, Street)</label>
+        <input type="text" id="profAddress" placeholder="House/Flat No., Landmark, Street, Locality" />
+      </div>
+
+      <div style="grid-column: 1 / -1; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border-subtle); font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em;">
+        Class 10th Academic Details
+      </div>
+      <div class="form-group">
+        <label for="profTenthSchool">10th School / Institute</label>
+        <input type="text" id="profTenthSchool" placeholder="e.g. Delhi Public School" />
+      </div>
+      <div class="form-group">
+        <label for="profTenthBoard">10th Board</label>
+        <input type="text" id="profTenthBoard" placeholder="e.g. CBSE / ICSE / State Board" />
+      </div>
+      <div class="form-group">
+        <label for="profTenthGrade">10th Percentage / CGPA</label>
+        <input type="text" id="profTenthGrade" placeholder="e.g. 94.5% or 9.6 CGPA" />
+      </div>
+      <div class="form-group">
+        <label for="profTenthYear">10th Passing Year</label>
+        <input type="text" id="profTenthYear" placeholder="e.g. 2020" />
+      </div>
+
+      <div style="grid-column: 1 / -1; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border-subtle); font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em;">
+        Class 12th / Intermediate Details
+      </div>
+      <div class="form-group">
+        <label for="profTwelfthSchool">12th College / Institute</label>
+        <input type="text" id="profTwelfthSchool" placeholder="e.g. Narayana Junior College" />
+      </div>
+      <div class="form-group">
+        <label for="profTwelfthBoard">12th Board &amp; Stream</label>
+        <input type="text" id="profTwelfthBoard" placeholder="e.g. CBSE MPC / State Science" />
+      </div>
+      <div class="form-group">
+        <label for="profTwelfthGrade">12th Percentage / Grade</label>
+        <input type="text" id="profTwelfthGrade" placeholder="e.g. 92.8%" />
+      </div>
+      <div class="form-group">
+        <label for="profTwelfthYear">12th Passing Year</label>
+        <input type="text" id="profTwelfthYear" placeholder="e.g. 2022" />
+      </div>
+
+      <div style="grid-column: 1 / -1; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--border-subtle); font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em;">
+        Degree, Skills &amp; Portfolio Summary
       </div>
       <div class="form-group">
         <label for="profCollege">College / University</label>
@@ -615,16 +667,28 @@
         <input type="text" id="profBranch" placeholder="e.g. B.Tech Computer Science" />
       </div>
       <div class="form-group">
+        <label for="profCgpa">Current CGPA / Percentage</label>
+        <input type="text" id="profCgpa" placeholder="e.g. 8.5 CGPA" />
+      </div>
+      <div class="form-group">
         <label for="profGradYear">Graduation Year</label>
-        <input type="text" id="profGradYear" placeholder="2026" />
+        <input type="text" id="profGradYear" placeholder="e.g. 2026" />
       </div>
       <div class="form-group">
         <label for="profSkills">Technical Skills</label>
-        <input type="text" id="profSkills" placeholder="Python, SQL, React" />
+        <input type="text" id="profSkills" placeholder="e.g. Python, SQL, React, Docker" />
+      </div>
+      <div class="form-group">
+        <label for="profPortfolioUrl">GitHub / LinkedIn / Portfolio URL</label>
+        <input type="url" id="profPortfolioUrl" placeholder="e.g. https://github.com/username" />
+      </div>
+      <div class="form-group" style="grid-column: 1 / -1">
+        <label for="profResumeProjects">Saved Resume Summary &amp; Key Projects</label>
+        <textarea id="profResumeProjects" rows="3" placeholder="Optional: save your experience, internships, and project details to pre-fill in future applications..."></textarea>
       </div>
       <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end">
         <button type="submit" id="saveProfileBtn" class="btn btn-primary">
-          Save Profile
+          Save Portfolio
         </button>
       </div>
     </form>

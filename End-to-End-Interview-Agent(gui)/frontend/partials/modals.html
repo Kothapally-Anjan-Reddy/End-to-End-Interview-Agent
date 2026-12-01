@@ -57,10 +57,10 @@
       <button type="button" id="closeAppModalBtn" class="modal-close-x">&times;</button>
     </div>
 
-    <form id="candidateApplicationForm">
+    <form id="candidateApplicationForm" novalidate>
       <input type="hidden" id="appModalRoleId" />
 
-      <div class="photo-capture-section">
+      <div id="appPhotoCaptureSection" class="photo-capture-section">
         <div class="photo-preview-column">
           <span class="field-label">Identity Photo *</span>
           <div class="app-photo-preview-frame">
@@ -69,10 +69,10 @@
         </div>
         <div class="photo-controls-column">
           <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px">
-            Upload or capture a clear portrait photo. It will be auto-compressed and verified biometrically during your interview.
+            Upload or capture a clear portrait photo (required *). It will be verified biometrically during your interview.
           </p>
           <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
-            <label for="appFormPhotoFileInput" class="btn btn-secondary" style="cursor: pointer">Upload Photo</label>
+            <label for="appFormPhotoFileInput" class="btn btn-secondary" style="cursor: pointer">Upload Photo *</label>
             <input type="file" id="appFormPhotoFileInput" accept="image/*" style="display: none" />
             <button type="button" id="appFormOpenCameraBtn" class="btn btn-secondary">Use Camera</button>
             <button type="button" id="appFormSnapPhotoBtn" class="btn btn-emerald" style="display: none">Capture Photo</button>
@@ -90,23 +90,39 @@
       <div class="form-grid-2">
         <div class="form-group">
           <label for="appFullName">Full Name *</label>
-          <input type="text" id="appFullName" placeholder="Enter your full name" required />
+          <input type="text" id="appFullName" placeholder="e.g. Enter your full name" required />
         </div>
         <div class="form-group">
           <label for="appEmail">Application Email (For Official Emails &amp; Results) *</label>
-          <input type="email" id="appEmail" placeholder="applicant.email@gmail.com" required />
+          <input type="email" id="appEmail" placeholder="e.g. applicant.email@gmail.com" required />
         </div>
         <div class="form-group">
           <label for="appMobile">Mobile Number *</label>
-          <input type="tel" id="appMobile" placeholder="+91 98765 43210" required />
+          <input type="tel" id="appMobile" placeholder="e.g. +91 98765 43210" required />
         </div>
         <div class="form-group">
-          <label for="appCityState">City, State &amp; PIN *</label>
-          <input type="text" id="appCityState" placeholder="e.g. Bangalore, Karnataka 560001" required />
+          <label for="appCityState">Place / City, State &amp; PIN *</label>
+          <input type="text" id="appCityState" placeholder="e.g. Bengaluru, Karnataka 560001" required />
         </div>
         <div class="form-group" style="grid-column: 1 / -1">
           <label for="appAddress">Residential Address *</label>
-          <input type="text" id="appAddress" placeholder="House/Flat No., Street, Locality" required />
+          <input type="text" id="appAddress" placeholder="House/Flat No., Landmark, Street, Locality" required />
+        </div>
+        <div class="form-group">
+          <label for="appTenthSchool">10th School / Institute</label>
+          <input type="text" id="appTenthSchool" placeholder="e.g. High School &amp; Board (Optional)" />
+        </div>
+        <div class="form-group">
+          <label for="appTenthGrade">10th Percentage / CGPA</label>
+          <input type="text" id="appTenthGrade" placeholder="e.g. 94.5% or 9.6 CGPA" />
+        </div>
+        <div class="form-group">
+          <label for="appTwelfthSchool">12th College / Institute</label>
+          <input type="text" id="appTwelfthSchool" placeholder="e.g. Junior College &amp; Stream (Optional)" />
+        </div>
+        <div class="form-group">
+          <label for="appTwelfthGrade">12th Percentage / Grade</label>
+          <input type="text" id="appTwelfthGrade" placeholder="e.g. 92.8%" />
         </div>
         <div class="form-group">
           <label for="appCollege">College / University *</label>
@@ -117,22 +133,26 @@
           <input type="text" id="appBranch" placeholder="e.g. B.Tech Computer Science" required />
         </div>
         <div class="form-group">
-          <label for="appCgpa">CGPA *</label>
-          <input type="text" id="appCgpa" placeholder="e.g. 8.5" required />
+          <label for="appCgpa">CGPA / Percentage *</label>
+          <input type="text" id="appCgpa" placeholder="e.g. 8.5 CGPA" required />
         </div>
         <div class="form-group">
           <label for="appGradYear">Graduation Year *</label>
           <input type="text" id="appGradYear" placeholder="e.g. 2026" required />
         </div>
-        <div class="form-group" style="grid-column: 1 / -1">
+        <div class="form-group">
           <label for="appSkills">Technical Skills *</label>
           <input type="text" id="appSkills" placeholder="e.g. Python, SQL, Linux, Git, Docker" required />
+        </div>
+        <div class="form-group">
+          <label for="appPortfolioUrl">GitHub / Portfolio Link</label>
+          <input type="url" id="appPortfolioUrl" placeholder="e.g. https://github.com/username" />
         </div>
         <div class="form-group" style="grid-column: 1 / -1">
           <label for="appResumeFileInput">Candidate Resume Document (PDF / TXT / DOCX) *</label>
           <div style="display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap">
             <label for="appResumeFileInput" class="btn btn-secondary" style="cursor: pointer; padding: 7px 14px">
-              Upload Resume File
+              Upload Resume File *
             </label>
             <input type="file" id="appResumeFileInput" accept=".pdf,.txt,.docx,.doc" style="display: none" />
             <span id="appResumeFileLoadedNotice" style="font-size: 12px; color: var(--emerald); font-weight: 600"></span>
@@ -149,6 +169,8 @@
           </span>
         </div>
       </div>
+
+      <div id="appFormValidationBanner" class="error-banner" style="display: none; margin-top: 12px"></div>
 
       <div class="modal-footer-bar">
         <button type="button" id="cancelAppModalBtn" class="btn btn-secondary">Cancel</button>

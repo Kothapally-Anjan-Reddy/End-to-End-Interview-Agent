@@ -1186,17 +1186,35 @@ export function openRoleApplicationModal(roleId) {
   const notice = document.getElementById("appResumeFileLoadedNotice");
   if (notice) notice.textContent = "";
 
-  document.getElementById("appFullName").value = cand.fullName || "";
-  document.getElementById("appEmail").value = cand.profileEmail || cand.email || "";
-  document.getElementById("appMobile").value = cand.mobile || "";
-  document.getElementById("appCityState").value = cand.cityState || "";
-  document.getElementById("appAddress").value = cand.address || "";
-  document.getElementById("appCollege").value = cand.college || "";
-  document.getElementById("appBranch").value = cand.branch || "";
-  document.getElementById("appCgpa").value = cand.cgpa || "";
-  document.getElementById("appGradYear").value = cand.gradYear || "2026";
-  document.getElementById("appSkills").value = cand.skills || (role.skills || []).join(", ");
-  document.getElementById("appResumeProjects").value = cand.resumeProjects || "";
+  const setVal = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val || "";
+  };
+  setVal("appFullName", cand.fullName);
+  setVal("appEmail", cand.profileEmail || cand.email);
+  setVal("appMobile", cand.mobile);
+  setVal("appCityState", cand.cityState);
+  setVal("appAddress", cand.address);
+  setVal("appTenthSchool", [cand.tenthSchool, cand.tenthBoard].filter(Boolean).join(" • "));
+  setVal("appTenthGrade", cand.tenthGrade);
+  setVal("appTwelfthSchool", [cand.twelfthSchool, cand.twelfthBoard].filter(Boolean).join(" • "));
+  setVal("appTwelfthGrade", cand.twelfthGrade);
+  setVal("appCollege", cand.college);
+  setVal("appBranch", cand.branch);
+  setVal("appCgpa", cand.cgpa);
+  setVal("appGradYear", cand.gradYear);
+  setVal("appSkills", cand.skills);
+  setVal("appPortfolioUrl", cand.portfolioUrl);
+  setVal("appResumeProjects", cand.resumeProjects);
+
+  document
+    .querySelectorAll("#candidateApplicationForm .field-required-invalid, #candidateApplicationForm .field-required-flash")
+    .forEach((el) => el.classList.remove("field-required-invalid", "field-required-flash"));
+  const valBanner = document.getElementById("appFormValidationBanner");
+  if (valBanner) {
+    valBanner.style.display = "none";
+    valBanner.textContent = "";
+  }
 
   document.getElementById("roleApplicationModalBackdrop").style.display = "flex";
 }
@@ -1435,25 +1453,34 @@ export function renderCandidateProfileView() {
   if (nameEl) nameEl.textContent = displayName;
   if (emailDisplayEl) emailDisplayEl.textContent = displayEmail;
 
-  const fnInput = document.getElementById("profFullName");
-  if (fnInput) fnInput.value = cand.fullName || "";
+  const bindProfileField = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.value = val || "";
+  };
+  bindProfileField("profFullName", cand.fullName);
   const emInput = document.getElementById("profEmail");
   if (emInput) {
     emInput.value = displayEmail;
     emInput.readOnly = false;
   }
-  const mobInput = document.getElementById("profMobile");
-  if (mobInput) mobInput.value = cand.mobile || "";
-  const addrInput = document.getElementById("profAddress");
-  if (addrInput) addrInput.value = cand.address || "";
-  const colInput = document.getElementById("profCollege");
-  if (colInput) colInput.value = cand.college || "";
-  const brInput = document.getElementById("profBranch");
-  if (brInput) brInput.value = cand.branch || "";
-  const gyInput = document.getElementById("profGradYear");
-  if (gyInput) gyInput.value = cand.gradYear || "";
-  const skInput = document.getElementById("profSkills");
-  if (skInput) skInput.value = cand.skills || "";
+  bindProfileField("profMobile", cand.mobile);
+  bindProfileField("profCityState", cand.cityState);
+  bindProfileField("profAddress", cand.address);
+  bindProfileField("profTenthSchool", cand.tenthSchool);
+  bindProfileField("profTenthBoard", cand.tenthBoard);
+  bindProfileField("profTenthGrade", cand.tenthGrade);
+  bindProfileField("profTenthYear", cand.tenthYear);
+  bindProfileField("profTwelfthSchool", cand.twelfthSchool);
+  bindProfileField("profTwelfthBoard", cand.twelfthBoard);
+  bindProfileField("profTwelfthGrade", cand.twelfthGrade);
+  bindProfileField("profTwelfthYear", cand.twelfthYear);
+  bindProfileField("profCollege", cand.college);
+  bindProfileField("profBranch", cand.branch);
+  bindProfileField("profCgpa", cand.cgpa);
+  bindProfileField("profGradYear", cand.gradYear);
+  bindProfileField("profSkills", cand.skills);
+  bindProfileField("profPortfolioUrl", cand.portfolioUrl);
+  bindProfileField("profResumeProjects", cand.resumeProjects);
 }
 
 export function openCandidateDeleteAccountModal() {
@@ -1551,6 +1578,10 @@ export function wireCandidateEvents() {
   document.getElementById("closeAppModalBtn")?.addEventListener("click", closeRoleApplicationModal);
   document.getElementById("cancelAppModalBtn")?.addEventListener("click", closeRoleApplicationModal);
 
+  const clearReqErrorState = (el) => {
+    if (el) el.classList.remove("field-required-invalid", "field-required-flash");
+  };
+
   document.getElementById("appFormPhotoFileInput")?.addEventListener("change", (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
@@ -1562,6 +1593,7 @@ export function wireCandidateEvents() {
           appState.pendingAppPhotoDataUrl = compressed || reader.result;
           appState.hasUploadedOrCapturedAppPhoto = Boolean(appState.pendingAppPhotoDataUrl);
           document.getElementById("appFormPhotoPreview").src = appState.pendingAppPhotoDataUrl;
+          clearReqErrorState(document.getElementById("appPhotoCaptureSection"));
         });
       };
       img.src = reader.result;
@@ -1594,10 +1626,29 @@ export function wireCandidateEvents() {
           appState.pendingAppPhotoDataUrl = compressed;
           appState.hasUploadedOrCapturedAppPhoto = true;
           document.getElementById("appFormPhotoPreview").src = appState.pendingAppPhotoDataUrl;
+          clearReqErrorState(document.getElementById("appPhotoCaptureSection"));
           showToast("Photo captured and compressed.");
         }
       });
     }
+  });
+
+  [
+    "appFullName",
+    "appEmail",
+    "appMobile",
+    "appCityState",
+    "appAddress",
+    "appCollege",
+    "appBranch",
+    "appCgpa",
+    "appGradYear",
+    "appSkills",
+    "appResumeProjects"
+  ].forEach((fid) => {
+    document.getElementById(fid)?.addEventListener("input", (ev) => {
+      if (String(ev.target.value || "").trim()) clearReqErrorState(ev.target);
+    });
   });
 
   document.getElementById("appResumeFileInput")?.addEventListener("change", async (e) => {
@@ -1609,6 +1660,7 @@ export function wireCandidateEvents() {
     if (file.type.includes("text") || file.name.toLowerCase().endsWith(".txt")) {
       const text = (await file.text()).trim();
       document.getElementById("appResumeProjects").value = text.slice(0, 6000);
+      clearReqErrorState(document.getElementById("appResumeProjects"));
       if (notice) notice.textContent = `Loaded ${text.length} chars from ${file.name}`;
     } else {
       try {
@@ -1625,6 +1677,7 @@ export function wireCandidateEvents() {
         });
         if (parsed && parsed.ok && parsed.resumeText && parsed.resumeText.length > 25) {
           document.getElementById("appResumeProjects").value = parsed.resumeText;
+          clearReqErrorState(document.getElementById("appResumeProjects"));
           if (notice) notice.textContent = `Extracted ${parsed.charCount} chars from ${file.name}`;
         } else {
           document.getElementById("appResumeProjects").value = "";
@@ -1648,20 +1701,62 @@ export function wireCandidateEvents() {
     const mobile = document.getElementById("appMobile").value.trim();
     const cityState = document.getElementById("appCityState").value.trim();
     const address = document.getElementById("appAddress").value.trim();
+    const tenthSchool = (document.getElementById("appTenthSchool")?.value || "").trim();
+    const tenthGrade = (document.getElementById("appTenthGrade")?.value || "").trim();
+    const twelfthSchool = (document.getElementById("appTwelfthSchool")?.value || "").trim();
+    const twelfthGrade = (document.getElementById("appTwelfthGrade")?.value || "").trim();
     const college = document.getElementById("appCollege").value.trim();
     const branch = document.getElementById("appBranch").value.trim();
     const cgpa = document.getElementById("appCgpa").value.trim();
     const gradYear = document.getElementById("appGradYear").value.trim();
     const skills = document.getElementById("appSkills").value.trim();
+    const portfolioUrl = (document.getElementById("appPortfolioUrl")?.value || "").trim();
     const resumeProjects = document.getElementById("appResumeProjects").value.trim();
 
-    if (!appEmail || !appEmail.includes("@")) {
-      showToast("Please enter a valid Application Email to receive official emails and results.");
+    const missingControls = [];
+    const checkRequired = (elId, label, valid) => {
+      const el = document.getElementById(elId);
+      if (!el) return;
+      el.classList.remove("field-required-invalid", "field-required-flash");
+      if (!valid) {
+        missingControls.push({ el, label });
+      }
+    };
+
+    checkRequired(
+      "appPhotoCaptureSection",
+      "Identity Photo",
+      Boolean(appState.hasUploadedOrCapturedAppPhoto && appState.pendingAppPhotoDataUrl)
+    );
+    checkRequired("appFullName", "Full Name", Boolean(fullName));
+    checkRequired("appEmail", "Application Email", Boolean(appEmail && appEmail.includes("@")));
+    checkRequired("appMobile", "Mobile Number", Boolean(mobile));
+    checkRequired("appCityState", "Place / City, State & PIN", Boolean(cityState));
+    checkRequired("appAddress", "Residential Address", Boolean(address));
+    checkRequired("appCollege", "College / University", Boolean(college));
+    checkRequired("appBranch", "Degree & Branch", Boolean(branch));
+    checkRequired("appCgpa", "CGPA", Boolean(cgpa));
+    checkRequired("appGradYear", "Graduation Year", Boolean(gradYear));
+    checkRequired("appSkills", "Technical Skills", Boolean(skills));
+    checkRequired("appResumeProjects", "Resume Content / Upload", Boolean(resumeProjects));
+
+    const valBanner = document.getElementById("appFormValidationBanner");
+    if (missingControls.length > 0) {
+      missingControls.forEach(({ el }) => {
+        void el.offsetWidth; // trigger single red highlight pulse once without blinking
+        el.classList.add("field-required-invalid", "field-required-flash");
+      });
+      missingControls[0].el.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (valBanner) {
+        valBanner.textContent = `Please fill required (*) fields: ${missingControls.map((m) => m.label).join(", ")}`;
+        valBanner.style.display = "block";
+      }
+      showToast(`Fill required (*) fields highlighted above (${missingControls.length} missing).`);
       return;
     }
-    if (!appState.hasUploadedOrCapturedAppPhoto || !appState.pendingAppPhotoDataUrl) {
-      showToast("Please upload or capture a clear candidate photo for this application.");
-      return;
+    if (valBanner) {
+      valBanner.style.display = "none";
+      valBanner.textContent = "";
     }
 
     const targetRole = appState.portalState.roles.find((r) => r.id === roleId);
@@ -1719,6 +1814,11 @@ export function wireCandidateEvents() {
       cgpa,
       gradYear,
       skills,
+      tenthSchool,
+      tenthGrade,
+      twelfthSchool,
+      twelfthGrade,
+      portfolioUrl,
       resumeProjects,
       resumeMatchAnalysis,
       resumeScore:
@@ -1853,21 +1953,34 @@ export function wireCandidateEvents() {
     if (!cand) return;
     const nextName = document.getElementById("profFullName").value.trim() || cand.email.split("@")[0];
     const nextProfileEmail = (document.getElementById("profEmail").value || "").trim().toLowerCase();
+    const readProfVal = (id) => (document.getElementById(id)?.value || "").trim();
     cand.fullName = nextName;
     cand.profileEmail = nextProfileEmail || cand.email;
     cand.initials = computeNameInitials(nextName, cand.email);
-    cand.mobile = document.getElementById("profMobile").value.trim();
-    cand.address = document.getElementById("profAddress").value.trim();
-    cand.college = document.getElementById("profCollege").value.trim();
-    cand.branch = document.getElementById("profBranch").value.trim();
-    cand.gradYear = document.getElementById("profGradYear").value.trim();
-    cand.skills = document.getElementById("profSkills").value.trim();
+    cand.mobile = readProfVal("profMobile");
+    cand.cityState = readProfVal("profCityState");
+    cand.address = readProfVal("profAddress");
+    cand.tenthSchool = readProfVal("profTenthSchool");
+    cand.tenthBoard = readProfVal("profTenthBoard");
+    cand.tenthGrade = readProfVal("profTenthGrade");
+    cand.tenthYear = readProfVal("profTenthYear");
+    cand.twelfthSchool = readProfVal("profTwelfthSchool");
+    cand.twelfthBoard = readProfVal("profTwelfthBoard");
+    cand.twelfthGrade = readProfVal("profTwelfthGrade");
+    cand.twelfthYear = readProfVal("profTwelfthYear");
+    cand.college = readProfVal("profCollege");
+    cand.branch = readProfVal("profBranch");
+    cand.cgpa = readProfVal("profCgpa");
+    cand.gradYear = readProfVal("profGradYear");
+    cand.skills = readProfVal("profSkills");
+    cand.portfolioUrl = readProfVal("profPortfolioUrl");
+    cand.resumeProjects = readProfVal("profResumeProjects");
     await savePortalDatabase();
     if (appState.rememberMeOnDevice !== false) {
       saveDeviceRememberedAccount({ ...cand, role: "CANDIDATE" });
     }
     savePortalAuthSession();
-    showToast("Profile saved to database.");
+    showToast("Portfolio saved! Filled details will pre-fill in your next application.");
     renderEntireApp();
   });
 
