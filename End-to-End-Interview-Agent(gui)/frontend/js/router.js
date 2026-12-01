@@ -34,6 +34,7 @@ const viewRenderers = {
   renderCandidateProfileView: () => {},
   renderCandidateSettingsView: () => {},
   renderNotificationCenter: () => {},
+  maybeOfferGuidedTour: () => {},
   renderAdminDashboardView: () => {},
   renderAdminActiveRolesView: () => {},
   renderAdminApplicationsView: () => {},
@@ -558,6 +559,9 @@ export function renderEntireApp() {
       document.getElementById("candidateSettingsView").style.display = "block";
       viewRenderers.renderCandidateSettingsView();
       syncSettingsControlsDom();
+    }
+    if (!hideShellChrome) {
+      viewRenderers.maybeOfferGuidedTour(cand);
     }
     return;
   }

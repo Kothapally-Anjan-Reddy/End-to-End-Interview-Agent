@@ -76,8 +76,9 @@ import {
   formatCountdownRemaining,
   showToast
 } from "./utils.js";
+import { maybeOfferGuidedTour, wireGuidedTourEvents } from "./tour.js";
 
-const PARTIAL_VERSION = "20261130_16";
+const PARTIAL_VERSION = "20261130_17";
 
 async function mountHtmlPartials() {
   const viewsMount = document.getElementById("appViewsMount");
@@ -460,6 +461,7 @@ window.addEventListener("DOMContentLoaded", async () => {
       renderCandidateProfileView,
       renderCandidateSettingsView,
       renderNotificationCenter,
+      maybeOfferGuidedTour,
       renderAdminDashboardView,
       renderAdminActiveRolesView,
       renderAdminApplicationsView,
@@ -481,6 +483,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     wireCandidateEvents();
     wireInterviewEvents();
     wireAdminEvents();
+    wireGuidedTourEvents();
 
     // Render auth or cached workspace immediately instead of holding "Restoring..." while backend connects
     renderEntireApp();

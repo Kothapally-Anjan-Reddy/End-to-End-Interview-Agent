@@ -602,3 +602,49 @@
 .field-required-flash {
   animation: requiredSinglePulse 0.85s ease-out 1 forwards;
 }
+
+/* 7-Step Interactive Onboarding Spotlight Tour */
+.tour-spotlight-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9850;
+  background: transparent;
+}
+
+.tour-spotlight-hole {
+  position: fixed;
+  border-radius: 14px;
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.28), 0 0 0 9999px rgba(15, 23, 42, 0.76);
+  transition: left 0.26s cubic-bezier(0.22, 1, 0.36, 1), top 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 9851;
+}
+
+.tour-popover-card {
+  position: fixed;
+  width: min(365px, calc(100vw - 32px));
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-elevated);
+  z-index: 9852;
+  transition: left 0.22s ease-out, top 0.22s ease-out;
+}
+
+.tour-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+  margin-top: 10px;
+  overflow: hidden;
+}
+
+.tour-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--emerald), var(--accent));
+  transition: width 0.25s ease;
+}

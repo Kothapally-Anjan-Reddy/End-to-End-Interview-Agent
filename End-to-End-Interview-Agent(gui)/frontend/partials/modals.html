@@ -555,3 +555,49 @@
     </div>
   </div>
 </div>
+
+<!-- ===================================================================
+     FIRST-USER INTERACTIVE GUIDE PROMPT & 7-STEP SPOTLIGHT OVERLAY
+     =================================================================== -->
+<div id="onboardingGuidePromptBackdrop" class="modal-backdrop" style="display: none; z-index: 9800">
+  <div class="application-modal-card" style="max-width: 470px" role="dialog" aria-modal="true" aria-labelledby="guidePromptTitle">
+    <div class="modal-header-bar">
+      <div>
+        <span class="section-pill emerald-pill">Quick Start &bull; 7 Steps</span>
+        <h3 id="guidePromptTitle" style="font-size: 18.5px; font-weight: 700; margin-top: 4px">
+          Want a quick guided tour?
+        </h3>
+      </div>
+      <button type="button" id="closeGuidePromptBtn" class="modal-close-x" title="Dismiss">&times;</button>
+    </div>
+    <p style="font-size: 13.5px; color: var(--text-muted); line-height: 1.55; margin-top: 6px">
+      We can highlight each core workspace feature step-by-step &mdash; Open Roles (One-Time vs Unlimited), building your auto-fill Portfolio (10th, 12th, College &amp; Skills), 40% screening &amp; 65% passing rules, and AI Interview Studio.
+    </p>
+    <div class="modal-footer-bar" style="margin-top: 16px">
+      <button type="button" id="skipGuidedTourBtn" class="btn btn-secondary">Skip Guide</button>
+      <button type="button" id="startGuidedTourBtn" class="btn btn-primary">Start 7-Step Guide &rarr;</button>
+    </div>
+  </div>
+</div>
+
+<div id="onboardingSpotlightLayer" class="tour-spotlight-layer" style="display: none" role="dialog" aria-modal="true" aria-labelledby="tourStepTitle">
+  <div id="tourSpotlightHole" class="tour-spotlight-hole" aria-hidden="true"></div>
+  <div id="tourPopoverCard" class="tour-popover-card">
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+      <span id="tourStepBadge" class="section-pill emerald-pill" style="margin: 0">Step 1 of 7</span>
+      <button type="button" id="tourCloseXBtn" class="modal-close-x" style="width: 28px; height: 28px; font-size: 16px" title="Close guide">&times;</button>
+    </div>
+    <div class="tour-progress-track">
+      <div id="tourProgressFill" class="tour-progress-fill" style="width: 14%"></div>
+    </div>
+    <h4 id="tourStepTitle" style="font-size: 16px; font-weight: 700; margin: 8px 0 4px; color: var(--text-strong)"></h4>
+    <p id="tourStepDesc" style="font-size: 12.8px; color: var(--text-muted); line-height: 1.55; margin: 0"></p>
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--border-subtle)">
+      <button type="button" id="tourCancelBtn" class="btn btn-secondary btn-sm">Cancel</button>
+      <div style="display: flex; gap: 8px">
+        <button type="button" id="tourPrevStepBtn" class="btn btn-secondary btn-sm" style="display: none">&larr; Back</button>
+        <button type="button" id="tourNextStepBtn" class="btn btn-primary btn-sm">Next &rarr;</button>
+      </div>
+    </div>
+  </div>
+</div>
