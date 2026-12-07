@@ -4,12 +4,13 @@ Connects to PostgreSQL automatically via DATABASE_URL (executing `schema.sql` an
 `admin_accounts`, `candidates`, `roles`, and `applications` synced cleanly) with SQLite fallback.
 """
 
+from copy import deepcopy
+from datetime import datetime
 import json
 import re
 import sqlite3
 import threading
 import urllib.parse
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException
@@ -17,10 +18,11 @@ from fastapi import HTTPException
 import src.config as cfg
 from src.config import BASE_DIR, DATABASE_URL, MAX_STORAGE_MB, MEDIA_RECORDINGS_DIR
 
-pg_conn = None
+pg_pool = None
 sqlite_conn = None
 active_db_engine = "sqlite_fallback"
 _db_lock = threading.RLock()
+_pool_lock = threading.Lock()
 STORE_KEY = "MAIN_STATE_V8"
 
 
@@ -71,10 +73,12 @@ def _safe_postgres_url(raw_url: str) -> str:
     return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))
 
 
-def _open_pg_connection():
-    import psycopg2
+def _open_pg_pool():
+    from psycopg2 import pool as pg_pool_mod
     safe_url = _safe_postgres_url(DATABASE_URL or cfg.DATABASE_URL)
-    conn = psycopg2.connect(
+    return pg_pool_mod.ThreadedConnectionPool(
+        1,
+        8,
         safe_url,
         connect_timeout=4,
         keepalives=1,
@@ -82,32 +86,51 @@ def _open_pg_connection():
         keepalives_interval=10,
         keepalives_count=3,
     )
-    conn.autocommit = True
-    return conn
+
+
+def _close_pg_pool() -> None:
+    global pg_pool
+    with _pool_lock:
+        if pg_pool is not None:
+            try:
+                pg_pool.closeall()
+            except Exception:
+                pass
+            pg_pool = None
 
 
 def _run_pg(op_fn):
-    """Execute a cursor operation against PostgreSQL with automatic reconnect on idle sleep drop."""
-    global pg_conn
-    with _db_lock:
-        last_err = None
-        for attempt in range(2):
-            try:
-                if pg_conn is None or getattr(pg_conn, "closed", 1) != 0:
-                    pg_conn = _open_pg_connection()
-                with pg_conn.cursor() as cur:
-                    return op_fn(cur)
-            except Exception as exc:
-                last_err = exc
+    """Execute a cursor operation against pooled PostgreSQL connections with stale-socket retry."""
+    global pg_pool
+    last_err = None
+    for attempt in range(2):
+        conn = None
+        pool_ref = None
+        try:
+            with _pool_lock:
+                if pg_pool is None:
+                    pg_pool = _open_pg_pool()
+                pool_ref = pg_pool
+            conn = pool_ref.getconn()
+            if getattr(conn, "closed", 0) != 0:
+                pool_ref.putconn(conn, close=True)
+                conn = pool_ref.getconn()
+            conn.autocommit = True
+            with conn.cursor() as cur:
+                result = op_fn(cur)
+            pool_ref.putconn(conn)
+            return result
+        except Exception as exc:
+            last_err = exc
+            if conn is not None and pool_ref is not None:
                 try:
-                    if pg_conn is not None:
-                        pg_conn.close()
+                    pool_ref.putconn(conn, close=True)
                 except Exception:
                     pass
-                pg_conn = None
-                if attempt == 0:
-                    continue
-                raise last_err
+            _close_pg_pool()
+            if attempt == 0:
+                continue
+            raise last_err
 
 
 def _sync_relational_tables_pg(cur, state_dict: Dict[str, Any]) -> None:
@@ -318,11 +341,14 @@ def _sync_relational_tables_pg(cur, state_dict: Dict[str, Any]) -> None:
 
 
 def init_database():
-    global pg_conn, sqlite_conn, active_db_engine
+    global pg_pool, sqlite_conn, active_db_engine
+    _close_pg_pool()
     if DATABASE_URL.startswith("postgres"):
         try:
-            pg_conn = _open_pg_connection()
-            with pg_conn.cursor() as cur:
+            with _pool_lock:
+                pg_pool = _open_pg_pool()
+
+            def _init_schema(cur):
                 cur.execute(
                     """
                     CREATE TABLE IF NOT EXISTS portal_kv_store (
@@ -371,11 +397,13 @@ def init_database():
                     existing_dict = row_pg[0] if isinstance(row_pg[0], dict) else json.loads(row_pg[0])
                     _sync_relational_tables_pg(cur, existing_dict)
 
+            _run_pg(_init_schema)
             active_db_engine = "postgresql"
             masked = DATABASE_URL.rsplit("@", 1)[-1].split(" ")[0]
             print(f"[DB] Connected to PostgreSQL: {masked}")
             return
         except Exception as e:
+            _close_pg_pool()
             print(f"[DB] PostgreSQL connection notice ({e}). Using local SQLite database file.")
 
     db_file = BASE_DIR / "institute_ai_interview.db"
@@ -418,23 +446,23 @@ def init_database():
 
 
 def load_state_from_db() -> Optional[Dict[str, Any]]:
-    with _db_lock:
-        try:
-            if active_db_engine == "postgresql":
-                def _q(cur):
-                    cur.execute("SELECT payload_json FROM portal_kv_store WHERE store_key = %s;", (STORE_KEY,))
-                    return cur.fetchone()
-                row = _run_pg(_q)
-                if row and row[0]:
-                    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
-            elif sqlite_conn:
+    try:
+        if active_db_engine == "postgresql":
+            def _q(cur):
+                cur.execute("SELECT payload_json FROM portal_kv_store WHERE store_key = %s;", (STORE_KEY,))
+                return cur.fetchone()
+            row = _run_pg(_q)
+            if row and row[0]:
+                return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+        elif sqlite_conn:
+            with _db_lock:
                 cur = sqlite_conn.cursor()
                 cur.execute("SELECT payload_json FROM portal_kv_store WHERE store_key = ?;", (STORE_KEY,))
                 row = cur.fetchone()
                 if row and row[0]:
                     return json.loads(row[0])
-        except Exception as e:
-            print("[DB] Read warning:", e)
+    except Exception as e:
+        print("[DB] Read warning:", e)
     return None
 
 
@@ -977,4 +1005,98 @@ def reset_portal_state_db(seed_roles: Optional[bool] = None) -> Dict[str, Any]:
 
 def get_active_db_engine() -> str:
     return active_db_engine
+
+
+def _protect_candidate_server_fields(incoming: Dict[str, Any], existing: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    merged = deepcopy(incoming) if isinstance(incoming, dict) else {}
+    if isinstance(existing, dict):
+        for protected_key in ("oauthTokenHash", "emailVerified", "verifiedAtIso", "verificationSentAtIso"):
+            if protected_key in existing:
+                merged[protected_key] = existing[protected_key]
+    return merged
+
+
+def merge_scoped_state_db(
+    incoming_state: Dict[str, Any],
+    role: str,
+    actor_email: str,
+) -> Tuple[Dict[str, Any], float]:
+    """Atomically merge session-scoped client changes into persistent state without clobbering peers or secrets."""
+    with _db_lock:
+        current = load_state_from_db()
+        if not isinstance(current, dict):
+            current = build_clean_bootstrap_state(seed_roles=True)
+
+        current = deepcopy(current)
+        existing_cands = current.setdefault("candidates", {})
+        existing_apps = current.setdefault("applications", [])
+        clean_actor = (actor_email or "").strip().lower()
+
+        if role.upper() == "ADMIN":
+            if isinstance(incoming_state.get("roles"), dict):
+                current["roles"] = deepcopy(incoming_state["roles"])
+            if isinstance(incoming_state.get("candidates"), dict):
+                next_cands: Dict[str, Any] = {}
+                for k, cand_obj in incoming_state["candidates"].items():
+                    if isinstance(cand_obj, dict):
+                        next_cands[k] = _protect_candidate_server_fields(cand_obj, existing_cands.get(k))
+                current["candidates"] = next_cands
+            if isinstance(incoming_state.get("applications"), list):
+                current["applications"] = deepcopy(incoming_state["applications"])
+            if isinstance(incoming_state.get("admin"), dict):
+                existing_admin = current.get("admin") or {}
+                merged_admin = deepcopy(existing_admin)
+                if incoming_state["admin"].get("email"):
+                    merged_admin["email"] = incoming_state["admin"]["email"]
+                current["admin"] = merged_admin
+        else:
+            inc_cands = incoming_state.get("candidates") or {}
+            inc_self = inc_cands.get(clean_actor)
+            if isinstance(inc_self, dict) and clean_actor:
+                merged_self = _protect_candidate_server_fields(inc_self, existing_cands.get(clean_actor))
+                merged_self["email"] = clean_actor
+                existing_cands[clean_actor] = merged_self
+
+            inc_apps = incoming_state.get("applications")
+            if isinstance(inc_apps, list) and clean_actor:
+                preserved_others = [
+                    a for a in existing_apps
+                    if isinstance(a, dict) and str(a.get("candidateEmail") or "").strip().lower() != clean_actor
+                ]
+                existing_own_by_id = {
+                    a.get("id"): a
+                    for a in existing_apps
+                    if isinstance(a, dict) and a.get("id") and str(a.get("candidateEmail") or "").strip().lower() == clean_actor
+                }
+                next_own_apps: List[Dict[str, Any]] = []
+                seen_ids = set()
+                for app in inc_apps:
+                    if not isinstance(app, dict):
+                        continue
+                    app_email = str(app.get("candidateEmail") or "").strip().lower()
+                    app_id = app.get("id")
+                    if app_email != clean_actor or not app_id or app_id in seen_ids:
+                        continue
+                    seen_ids.add(app_id)
+                    next_own_apps.append(deepcopy(app))
+                for app_id, old_app in existing_own_by_id.items():
+                    if app_id not in seen_ids:
+                        next_own_apps.append(old_app)
+                current["applications"] = preserved_others + next_own_apps
+
+        total_mb = save_state_to_db(current)
+        return current, total_mb
+
+
+def mutate_state_atomic(mutator_fn) -> Tuple[Dict[str, Any], Any]:
+    """Load, transform, and save persistent state inside `_db_lock`."""
+    with _db_lock:
+        current = load_state_from_db()
+        if not isinstance(current, dict):
+            current = build_clean_bootstrap_state(seed_roles=True)
+        current = deepcopy(current)
+        result = mutator_fn(current)
+        save_state_to_db(current)
+        return current, result
+
 

@@ -186,6 +186,37 @@ class AutomaticFinalizeInterviewRequest(BaseModel):
     applicationId: str
 
 
+class CandidateLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class CandidateSignupRequest(BaseModel):
+    email: str
+    password: str
+    fullName: str = "Candidate"
+
+
+class CandidateGoogleAuthRequest(BaseModel):
+    credential: str = ""
+    email: str = ""
+    fullName: str = ""
+    avatarUrl: str = ""
+    oauthTokenHash: str = ""
+
+
+class AdminLoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class AdminChangePasswordRequest(BaseModel):
+    currentPassword: str
+    newPassword: str
+
+
+
+
 
 
 

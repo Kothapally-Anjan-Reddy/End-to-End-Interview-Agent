@@ -3,6 +3,7 @@ Unified Environment & Directory Configuration (`src/config.py`).
 Loads `.env` credentials, PostgreSQL connection settings, Gemini AI models, and paths.
 """
 
+import hashlib
 import os
 import re
 from pathlib import Path
@@ -100,6 +101,26 @@ PASS_SCORE_CUTOFF = max(0, min(100, int(os.getenv("PASS_SCORE_CUTOFF", "65") or 
 
 def is_automatic_mode() -> bool:
     return PORTAL_OPERATION_MODE == "automatic"
+
+
+_RAW_SESSION_SECRET = os.getenv("PORTAL_SESSION_SECRET", "").strip()
+PORTAL_SESSION_SECRET: str = (
+    _RAW_SESSION_SECRET
+    or hashlib.sha256(
+        f"{ADMIN_INITIAL_PASSWORD}|{DATABASE_URL}|{GEMINI_API_KEY}|{BASE_DIR}".encode("utf-8")
+    ).hexdigest()
+)
+SESSION_COOKIE_NAME = "portal_session"
+SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7
+
+CORS_ALLOWED_ORIGINS: List[str] = [
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+FACE_MATCH_GATE_MIN_PCT = max(30.0, min(85.0, float(os.getenv("FACE_MATCH_GATE_MIN_PCT", "50.0") or "50.0")))
+FACE_MATCH_EXAM_MIN_PCT = max(25.0, min(80.0, float(os.getenv("FACE_MATCH_EXAM_MIN_PCT", "40.0") or "40.0")))
 
 MAX_INTERVIEW_DURATION_SECONDS = 600  # Strict 10-minute global cap for dynamic interviews
 
