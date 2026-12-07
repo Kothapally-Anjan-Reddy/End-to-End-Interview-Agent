@@ -3,6 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="End-to-End AI Interview & Placement Assessment Portal with adaptive conversational voice interviews, coding evaluation, biometric proctoring, and transparent reporting." />
+    <meta name="author" content="Kothapally Anjan Reddy" />
+    <meta property="og:title" content="Institute AI Placement &amp; Assessment Platform" />
+    <meta property="og:description" content="End-to-End AI Interview & Placement Assessment Portal engineered for fast, transparent candidate evaluations." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Institute AI Placement &amp; Assessment Platform" />
     <meta name="portal-api-base" content="" />
     <title>Institute AI Placement &amp; Assessment Platform</title>
     <link
@@ -16,16 +23,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
-    <script>
-      (function () {
-        try {
-          var savedTheme = localStorage.getItem("PORTAL_THEME_V8");
-          if (savedTheme === "light" || savedTheme === "dark") {
-            document.documentElement.setAttribute("data-theme", savedTheme);
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/js/theme-init.js?v=20261207_01"></script>
     <link rel="stylesheet" href="/css/tokens.css?v=20261130_17" />
     <link rel="stylesheet" href="/css/base.css?v=20261130_17" />
     <link rel="stylesheet" href="/css/auth.css?v=20261130_17" />
@@ -288,22 +286,47 @@
         </header>
 
         <div class="workspace-content-pad">
+          <div id="portalErrorBanner" class="portal-error-banner" role="alert" style="display: none">
+            <span id="portalErrorBannerText">An unexpected workspace issue occurred.</span>
+            <div style="display: flex; gap: 8px; flex-shrink: 0">
+              <button type="button" id="portalErrorRetryBtn" class="btn btn-secondary btn-sm">Retry View</button>
+              <button type="button" id="portalErrorDismissBtn" class="btn btn-ghost btn-sm" aria-label="Dismiss error">&times;</button>
+            </div>
+          </div>
+
           <div id="appBootLoader" class="boot-loader-shell">
             <div class="boot-loader-spinner" aria-hidden="true"></div>
             <div class="boot-loader-text">Restoring your workspace...</div>
           </div>
 
           <main id="appViewsMount"></main>
+
+          <footer id="portalAttributionFooter" class="portal-attribution-footer">
+            <span>&copy; <span id="portalFooterYear">2026</span> Kothapally Anjan Reddy. All rights reserved.</span>
+            <span class="portal-footer-dot" aria-hidden="true">&bull;</span>
+            <span>Engineered by Kothapally Anjan Reddy</span>
+          </footer>
         </div>
       </div>
     </div>
+
+    <!-- Unobtrusive Back-to-Top Trigger -->
+    <button
+      type="button"
+      id="backToTopBtn"
+      class="back-to-top-btn"
+      aria-label="Scroll back to top"
+      title="Back to top"
+    >
+      &uarr;
+    </button>
 
     <!-- Floating Fixed Toast Overlay (Never shifts page layout!) -->
     <div id="toastBanner" class="toast-banner" style="display: none" role="status" aria-live="polite"></div>
 
     <div id="appModalsMount"></div>
 
-    <script src="/js/runtime-config.js?v=20261130_17"></script>
-    <script type="module" src="/js/main.js?v=20261130_17"></script>
+    <script src="/js/runtime-config.js?v=20261207_01"></script>
+    <script type="module" src="/js/main.js?v=20261207_01"></script>
   </body>
 </html>

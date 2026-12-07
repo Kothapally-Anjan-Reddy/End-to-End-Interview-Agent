@@ -3,15 +3,6 @@
    ========================================================================== */
 
 import {
-  renderAdminActiveRolesView,
-  renderAdminApplicationsView,
-  renderAdminCompletedRolesView,
-  renderAdminDashboardView,
-  renderAdminReportsView,
-  renderAdminSecurityView,
-  wireAdminEvents
-} from "./admin.js";
-import {
   callBackendApi,
   hydrateCachedPortalState,
   initPortalDatabase,
@@ -40,12 +31,6 @@ import {
   wireCandidateEvents
 } from "./candidate.js";
 import { DEVICE_ACCOUNTS_KEY, STORAGE_KEY_V7 } from "./config.js";
-import {
-  beginOnboardingForVerifiedApplication,
-  renderCandidateInterviewStudioView,
-  stopAllInterviewTimersAndStreams,
-  wireInterviewEvents
-} from "./interview.js";
 import {
   checkAndProcessExpiredRoleDeadlines,
   navigateBackPortal,
@@ -78,7 +63,120 @@ import {
 } from "./utils.js";
 import { maybeOfferGuidedTour, wireGuidedTourEvents } from "./tour.js";
 
-const PARTIAL_VERSION = "20261130_17";
+const PARTIAL_VERSION = "20261207_01";
+
+let cachedAdminMod = null;
+let pendingAdminModPromise = null;
+let adminEventsWired = false;
+
+async function ensureAdminModule() {
+  if (cachedAdminMod) return cachedAdminMod;
+  if (!pendingAdminModPromise) {
+    pendingAdminModPromise = import(`./admin.js?v=${PARTIAL_VERSION}`)
+      .then((mod) => {
+        cachedAdminMod = mod;
+        if (!adminEventsWired && typeof mod.wireAdminEvents === "function") {
+          mod.wireAdminEvents();
+          adminEventsWired = true;
+        }
+        return mod;
+      })
+      .catch((err) => {
+        pendingAdminModPromise = null;
+        throw err;
+      });
+  }
+  return pendingAdminModPromise;
+}
+
+let cachedInterviewMod = null;
+let pendingInterviewModPromise = null;
+let interviewEventsWired = false;
+
+async function ensureInterviewModule() {
+  if (cachedInterviewMod) return cachedInterviewMod;
+  if (!pendingInterviewModPromise) {
+    pendingInterviewModPromise = import(`./interview.js?v=${PARTIAL_VERSION}`)
+      .then((mod) => {
+        cachedInterviewMod = mod;
+        if (!interviewEventsWired && typeof mod.wireInterviewEvents === "function") {
+          mod.wireInterviewEvents();
+          interviewEventsWired = true;
+        }
+        return mod;
+      })
+      .catch((err) => {
+        pendingInterviewModPromise = null;
+        throw err;
+      });
+  }
+  return pendingInterviewModPromise;
+}
+
+function showPortalErrorBanner(message) {
+  const banner = document.getElementById("portalErrorBanner");
+  const textEl = document.getElementById("portalErrorBannerText");
+  if (!banner || !textEl) return;
+  textEl.textContent = String(message || "An unexpected error occurred in this view.");
+  banner.style.display = "flex";
+}
+
+function installGlobalErrorBoundary() {
+  window.addEventListener("error", (event) => {
+    const msg = event?.message || "A runtime error occurred.";
+    if (/ResizeObserver/i.test(msg)) return;
+    console.warn("[Portal Boundary Error]", event?.error || msg);
+    showPortalErrorBanner(msg);
+  });
+
+  window.addEventListener("unhandledrejection", (event) => {
+    const msg = event?.reason?.message || String(event?.reason || "Unexpected async failure.");
+    console.warn("[Portal Boundary Promise]", event?.reason || msg);
+    if (!/AbortError/i.test(msg)) {
+      showPortalErrorBanner(msg);
+    }
+  });
+
+  document.getElementById("portalErrorDismissBtn")?.addEventListener("click", () => {
+    const banner = document.getElementById("portalErrorBanner");
+    if (banner) banner.style.display = "none";
+  });
+
+  document.getElementById("portalErrorRetryBtn")?.addEventListener("click", () => {
+    const banner = document.getElementById("portalErrorBanner");
+    if (banner) banner.style.display = "none";
+    try {
+      renderEntireApp();
+    } catch {
+      window.location.reload();
+    }
+  });
+}
+
+function setupFooterAndBackToTop() {
+  const yearEl = document.getElementById("portalFooterYear");
+  if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+  const backBtn = document.getElementById("backToTopBtn");
+  if (!backBtn) return;
+
+  const padEl = document.querySelector(".workspace-content-pad");
+  const updateVisibility = () => {
+    const winY = window.scrollY || document.documentElement.scrollTop || 0;
+    const padY = padEl ? padEl.scrollTop || 0 : 0;
+    const y = Math.max(winY, padY);
+    backBtn.classList.toggle("visible", y > 240 && !appState.isInterviewRunning);
+  };
+  window.addEventListener("scroll", updateVisibility, { passive: true });
+  padEl?.addEventListener("scroll", updateVisibility, { passive: true });
+  backBtn.addEventListener("click", () => {
+    if (padEl && (padEl.scrollTop || 0) > 0) {
+      padEl.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  updateVisibility();
+}
 
 async function mountHtmlPartials() {
   const viewsMount = document.getElementById("appViewsMount");
@@ -445,8 +543,24 @@ window.addEventListener("beforeunload", () => {
 
 window.addEventListener("DOMContentLoaded", async () => {
   try {
+    installGlobalErrorBoundary();
+    setupFooterAndBackToTop();
     restoreThemePreference();
     restoreSidebarCollapsePreference();
+
+    const makeLazyAdminRenderer = (fnName, expectedRoute) => () => {
+      if (cachedAdminMod && typeof cachedAdminMod[fnName] === "function") {
+        cachedAdminMod[fnName]();
+        return;
+      }
+      ensureAdminModule()
+        .then((mod) => {
+          if (appState.activePortalRole === "ADMIN" && (!expectedRoute || appState.activeAdminRoute === expectedRoute)) {
+            mod[fnName]?.();
+          }
+        })
+        .catch((err) => showPortalErrorBanner(err?.message || "Failed to load Administrator module."));
+    };
 
     registerRouteRenderers({
       renderAuthPortalView,
@@ -456,21 +570,38 @@ window.addEventListener("DOMContentLoaded", async () => {
       renderCandidateApplicationsView,
       renderCandidateOpenRolesView,
       renderCandidateInboxView,
-      renderCandidateInterviewStudioView,
+      renderCandidateInterviewStudioView: () => {
+        if (cachedInterviewMod?.renderCandidateInterviewStudioView) {
+          cachedInterviewMod.renderCandidateInterviewStudioView();
+          return;
+        }
+        ensureInterviewModule()
+          .then((mod) => {
+            if (appState.activePortalRole === "CANDIDATE" && appState.activeCandidateRoute === "interview") {
+              mod.renderCandidateInterviewStudioView();
+            }
+          })
+          .catch((err) => showPortalErrorBanner(err?.message || "Failed to load Interview Studio module."));
+      },
       renderCandidateResultsView,
       renderCandidateProfileView,
       renderCandidateSettingsView,
       renderNotificationCenter,
       maybeOfferGuidedTour,
-      renderAdminDashboardView,
-      renderAdminActiveRolesView,
-      renderAdminApplicationsView,
-      renderAdminCompletedRolesView,
-      renderAdminReportsView,
-      renderAdminSecurityView
+      renderAdminDashboardView: makeLazyAdminRenderer("renderAdminDashboardView", "dashboard"),
+      renderAdminActiveRolesView: makeLazyAdminRenderer("renderAdminActiveRolesView", "active-roles"),
+      renderAdminApplicationsView: makeLazyAdminRenderer("renderAdminApplicationsView", "applications"),
+      renderAdminCompletedRolesView: makeLazyAdminRenderer("renderAdminCompletedRolesView", "completed-roles"),
+      renderAdminReportsView: makeLazyAdminRenderer("renderAdminReportsView", "reports"),
+      renderAdminSecurityView: makeLazyAdminRenderer("renderAdminSecurityView", "security")
     });
-    registerInterviewCleanup(stopAllInterviewTimersAndStreams);
-    registerOnboardingLauncher(beginOnboardingForVerifiedApplication);
+    registerInterviewCleanup(() => {
+      cachedInterviewMod?.stopAllInterviewTimersAndStreams?.();
+    });
+    registerOnboardingLauncher(async (appObj, roleObj) => {
+      const mod = await ensureInterviewModule();
+      return mod.beginOnboardingForVerifiedApplication(appObj, roleObj);
+    });
 
     await mountHtmlPartials();
     syncSettingsControlsDom();
@@ -481,9 +612,13 @@ window.addEventListener("DOMContentLoaded", async () => {
     wireGlobalShellEvents();
     wireAuthEvents();
     wireCandidateEvents();
-    wireInterviewEvents();
-    wireAdminEvents();
     wireGuidedTourEvents();
+
+    if (appState.activePortalRole === "ADMIN") {
+      await ensureAdminModule();
+    } else if (appState.activePortalRole === "CANDIDATE" && appState.activeCandidateRoute === "interview") {
+      await ensureInterviewModule();
+    }
 
     // Render auth or cached workspace immediately instead of holding "Restoring..." while backend connects
     renderEntireApp();
@@ -491,6 +626,12 @@ window.addEventListener("DOMContentLoaded", async () => {
     await initPortalDatabase();
     restorePortalAuthSession();
     initGoogleIdentityServicesIfConfigured();
+
+    if (appState.activePortalRole === "ADMIN") {
+      await ensureAdminModule();
+    } else if (appState.activePortalRole === "CANDIDATE" && appState.activeCandidateRoute === "interview") {
+      await ensureInterviewModule();
+    }
 
     try {
       const sp = new URLSearchParams(window.location.search || "");

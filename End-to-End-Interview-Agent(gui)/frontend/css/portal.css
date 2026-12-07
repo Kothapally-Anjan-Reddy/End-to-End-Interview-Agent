@@ -1268,3 +1268,19 @@
     width: 100%;
   }
 }
+
+@media (max-width: 480px) {
+  .workspace-main-split,
+  .cards-grid,
+  .stats-row,
+  .stats-row-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .proctor-hud-bar {
+    gap: 6px;
+  }
+  .proctor-chip {
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+}
