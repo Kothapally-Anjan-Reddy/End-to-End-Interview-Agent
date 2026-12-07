@@ -10,6 +10,66 @@ export function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
+export function sanitizeSafeUrl(rawUrl, fallback = "#") {
+  const clean = String(rawUrl || "").trim();
+  if (!clean) return fallback;
+  if (clean.startsWith("/") && !clean.startsWith("//")) return clean;
+  if (clean.startsWith("#")) return clean;
+  try {
+    const parsed = new URL(clean, window.location.origin);
+    if (["http:", "https:", "mailto:"].includes(parsed.protocol)) {
+      return clean;
+    }
+  } catch {}
+  return fallback;
+}
+
+export function sanitizeImageUrl(rawUrl, fallback = "") {
+  const clean = String(rawUrl || "").trim();
+  if (!clean) return fallback;
+  if (clean.startsWith("data:image/") || clean.startsWith("blob:")) return clean;
+  return sanitizeSafeUrl(clean, fallback);
+}
+
+export async function copyTextToClipboard(text, successMsg = "Copied to clipboard.") {
+  const value = String(text ?? "");
+  if (!value) return false;
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+      await navigator.clipboard.writeText(value);
+      showToast(successMsg);
+      return true;
+    }
+  } catch {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = value;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showToast(successMsg);
+    return true;
+  } catch {
+    showToast("Copy failed on this browser.");
+    return false;
+  }
+}
+
+export function debounce(fn, waitMs = 180) {
+  let timerId = null;
+  return function (...args) {
+    if (timerId) clearTimeout(timerId);
+    timerId = setTimeout(() => {
+      timerId = null;
+      fn.apply(this, args);
+    }, waitMs);
+  };
+}
+
 export function formatSecondsMMSS(totalSec) {
   const s = Math.max(0, Math.floor(totalSec));
   const m = Math.floor(s / 60);

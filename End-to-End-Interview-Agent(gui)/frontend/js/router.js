@@ -4,6 +4,7 @@
 
 import {
   applyStorageStatsToDashboardDom,
+  callBackendApi,
   dispatchRoleResultsEmails,
   refreshDynamicStorageStatsFromServer,
   savePortalDatabase,
@@ -281,6 +282,11 @@ export function signOutPortal() {
   try {
     window.history.replaceState(null, "", "#/login");
   } catch {}
+  callBackendApi("/api/auth/logout", { method: "POST" })
+    .then((res) => {
+      if (res?.state) appState.portalState = res.state;
+    })
+    .catch(() => null);
   showToast("Signed out.");
   renderEntireApp();
 }

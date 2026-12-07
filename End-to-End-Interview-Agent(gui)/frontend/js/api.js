@@ -12,9 +12,31 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = 4500) {
   const timer = setTimeout(() => controller.abort(), Math.max(500, Number(timeoutMs) || 4500));
   try {
     const { timeoutMs: _discard, ...fetchOpts } = options || {};
-    return await fetch(url, { ...fetchOpts, signal: controller.signal });
+    return await fetch(url, {
+      credentials: "include",
+      ...fetchOpts,
+      signal: controller.signal
+    });
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export async function callBackendApiWithStatus(endpointPath, options = {}) {
+  try {
+    const url = apiUrl(endpointPath);
+    if (!url) return { ok: false, status: 0, data: null, error: "Backend URL not configured." };
+    const timeoutMs = Number(options?.timeoutMs) > 0 ? Number(options.timeoutMs) : 35000;
+    const resp = await fetchWithTimeout(url, options, timeoutMs);
+    if (!resp) return { ok: false, status: 0, data: null, error: "Unable to reach server." };
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok) {
+      const msg = (data && (data.detail || data.message || data.error)) || `Request failed (${resp.status})`;
+      return { ok: false, status: resp.status, data, error: msg };
+    }
+    return { ok: true, status: resp.status, data, error: "" };
+  } catch {
+    return { ok: false, status: 0, data: null, error: "Network timeout or server unavailable." };
   }
 }
 
@@ -284,6 +306,7 @@ export async function dispatchRoleResultsEmails(role, forceDispatch = false) {
 export async function deleteVideosFromServer(videoIds = [], purgeAll = false) {
   const resp = await fetch(apiUrl("/api/media/videos/delete"), {
     method: "POST",
+    credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ videoIds, purgeAll })
   });

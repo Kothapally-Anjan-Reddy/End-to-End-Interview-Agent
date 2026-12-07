@@ -31,11 +31,14 @@ import {
 import {
   compressPhotoTo160Jpeg,
   computeNameInitials,
+  copyTextToClipboard,
   createAvatarSvgDataUrl,
+  debounce,
   escapeHtml,
   evaluateInterviewAccessWindow,
   formatCountdownRemaining,
   openEmailPreviewModal,
+  sanitizeImageUrl,
   showToast
 } from "./utils.js";
 
@@ -897,9 +900,9 @@ export function renderCandidateApplicationsView() {
       } else if (app.status === "APPROVED_FOR_INTERVIEW") {
         const win = evaluateInterviewAccessWindow(app, role);
         const ticketPassLink = app.scheduledSlot?.confirmationHtmlFile
-          ? ` (<a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(app.scheduledSlot.confirmationHtmlFile)}`))}" target="_blank" style="color:var(--accent);">Pass &nearr;</a>)`
+          ? ` (<a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(app.scheduledSlot.confirmationHtmlFile)}`))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);">Pass &nearr;</a>)`
           : app.scheduledSlot?.confirmationId
-          ? ` (<strong>${escapeHtml(app.scheduledSlot.confirmationId)}</strong>)`
+          ? ` (<strong style="margin-right:4px;">${escapeHtml(app.scheduledSlot.confirmationId)}</strong><button type="button" class="btn btn-ghost btn-sm" data-copy-ticket-id="${escapeHtml(app.scheduledSlot.confirmationId)}" title="Copy Ticket ID" aria-label="Copy ticket ID" style="padding:1px 6px;font-size:10.5px;min-height:auto;">Copy</button>)`
           : "";
         const ticketPassHtml = app.scheduledSlot?.displayLabel
           ? `<div style="font-size:11.5px;color:var(--accent);margin-bottom:6px;">Ticket: <strong>${escapeHtml(app.scheduledSlot.displayLabel)}</strong>${ticketPassLink}</div>`
@@ -1449,7 +1452,7 @@ export function renderCandidateProfileView() {
     const photoUrl = resolveCandidateAvatarPhotoUrl(cand);
     avatarEl.style.background = cand.avatarColor || "#2563eb";
     if (photoUrl) {
-      avatarEl.innerHTML = `<img src="${photoUrl}" alt="${escapeHtml(displayName)}" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
+      avatarEl.innerHTML = `<img src="${escapeHtml(sanitizeImageUrl(photoUrl, ""))}" alt="${escapeHtml(displayName)}" style="width:100%;height:100%;object-fit:cover;display:block;" />`;
     } else {
       avatarEl.textContent = initials;
     }
@@ -1810,7 +1813,6 @@ export function wireCandidateEvents() {
       roleId,
       ownerEmail: cand.email,
       candidateEmail: appEmail,
-      ownerSessionHash: cand.oauthTokenHash,
       fullName,
       mobile,
       cityState,
@@ -1912,9 +1914,19 @@ export function wireCandidateEvents() {
     renderCandidateOpenRolesView();
   });
 
-  document.getElementById("candidateRoleSearchInput")?.addEventListener("input", (e) => {
-    appState.candidateRoleSearchQuery = String(e.target.value || "");
-    renderCandidateOpenRolesView();
+  document.getElementById("candidateRoleSearchInput")?.addEventListener(
+    "input",
+    debounce((e) => {
+      appState.candidateRoleSearchQuery = String(e.target.value || "");
+      renderCandidateOpenRolesView();
+    }, 160)
+  );
+
+  document.getElementById("candidateApplicationsGrid")?.addEventListener("click", (e) => {
+    const copyBtn = e.target.closest("[data-copy-ticket-id]");
+    if (!copyBtn) return;
+    const ticketId = copyBtn.getAttribute("data-copy-ticket-id");
+    if (ticketId) copyTextToClipboard(ticketId, `Ticket ID ${ticketId} copied.`);
   });
 
   document.getElementById("profilePhotoUploadInput")?.addEventListener("change", (e) => {

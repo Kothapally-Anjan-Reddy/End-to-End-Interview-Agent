@@ -126,6 +126,8 @@ export async function routeFailedIdentityGateToHumanReview(failureReason) {
   navigateToCandidateRoute("roles");
 }
 
+let consecutiveExamFaceMismatchCount = 0;
+
 export async function runBackendVisionCheck(
   vid,
   refPhotoDataUrl,
@@ -155,7 +157,16 @@ export async function runBackendVisionCheck(
       })
     });
     if (res && typeof res.state === "string") {
-      appState.faceProctorState = res.state;
+      if (appState.isInterviewRunning && res.state === "NOT_SAME_PERSON" && !res.phoneDetected) {
+        consecutiveExamFaceMismatchCount += 1;
+        appState.faceProctorState =
+          consecutiveExamFaceMismatchCount < 2 && Number(res.matchPct || 0) >= 34.0
+            ? "SOFT_ALIGN_HINT"
+            : "NOT_SAME_PERSON";
+      } else {
+        if (res.state === "VERIFIED") consecutiveExamFaceMismatchCount = 0;
+        appState.faceProctorState = res.state;
+      }
       appState.currentLiveBiometricMatchPct = Number(res.matchPct || 0);
       appState.latestDetectedFaceBox = res.box || null;
       appState.latestVisionStatusReason = res.reason || "";
@@ -177,12 +188,19 @@ export async function runBackendVisionCheck(
         appState.lastVisionAlertToastAt = nowMs;
         showToast("Security Alert: Multiple people / extra face detected! 1-minute violation timer active.");
       } else if (
-        res.state === "NOT_SAME_PERSON" &&
+        appState.faceProctorState === "NOT_SAME_PERSON" &&
         appState.isInterviewRunning &&
         nowMs - appState.lastVisionAlertToastAt >= 6000
       ) {
         appState.lastVisionAlertToastAt = nowMs;
         showToast("Identity Mismatch: Registered candidate face required! 1-minute violation timer active.");
+      } else if (
+        appState.faceProctorState === "SOFT_ALIGN_HINT" &&
+        appState.isInterviewRunning &&
+        nowMs - appState.lastVisionAlertToastAt >= 12000
+      ) {
+        appState.lastVisionAlertToastAt = nowMs;
+        showToast("Face slightly off-angle — keep your face centered in clear lighting.");
       }
 
       if (appState.onboardingActive && appState.onboardingSlideIndex === 1) {
@@ -767,6 +785,7 @@ async function stopAndUploadUnifiedSessionVideo(app) {
     );
     const resp = await fetch(url, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": mime.split(";")[0] || "video/webm" },
       body: blob
     });
@@ -940,13 +959,14 @@ export function startLiveCameraCanvasLoop() {
       }
 
       const isFaceOk = appState.faceProctorState === "VERIFIED";
+      const isSoftHint = appState.faceProctorState === "SOFT_ALIGN_HINT";
       const isMismatch =
         appState.faceProctorState === "NOT_SAME_PERSON" ||
         appState.faceProctorState === "MULTIPLE_FACES";
       const stateColor = isFaceOk ? "#10b981" : isMismatch ? "#ef4444" : "#f59e0b";
 
       const box =
-        appState.latestDetectedFaceBox && (isFaceOk || isMismatch)
+        appState.latestDetectedFaceBox && (isFaceOk || isMismatch || isSoftHint)
           ? {
               x: Math.max(4, appState.latestDetectedFaceBox.x * w),
               y: Math.max(4, appState.latestDetectedFaceBox.y * h),
@@ -1003,6 +1023,8 @@ export function startLiveCameraCanvasLoop() {
       let matchLabel = "Scanning Face...";
       if (appState.faceProctorState === "VERIFIED") {
         matchLabel = `Verified: ${appState.currentLiveBiometricMatchPct.toFixed(1)}%`;
+      } else if (appState.faceProctorState === "SOFT_ALIGN_HINT") {
+        matchLabel = "Center Face Gently";
       } else if (appState.faceProctorState === "NOT_SAME_PERSON") {
         matchLabel = `Mismatch: ${appState.currentLiveBiometricMatchPct.toFixed(1)}%`;
       } else if (appState.faceProctorState === "CAMERA_COVERED") {
@@ -1837,9 +1859,14 @@ function startLiveProctoringMonitor() {
   appState.proctoringIntervalId = setInterval(() => {
     if (!appState.isInterviewRunning) return;
 
-    if (appState.faceProctorState === "VERIFIED" && !appState.latestPhoneDetected) {
-      if (appState.continuousViolationSeconds > 0) appState.continuousViolationSeconds = 0;
-      appState.lastBadVisualEpisodeState = null;
+    if (
+      (appState.faceProctorState === "VERIFIED" || appState.faceProctorState === "SOFT_ALIGN_HINT") &&
+      !appState.latestPhoneDetected
+    ) {
+      if (appState.faceProctorState === "VERIFIED") {
+        if (appState.continuousViolationSeconds > 0) appState.continuousViolationSeconds = 0;
+        appState.lastBadVisualEpisodeState = null;
+      }
       updateProctoringHudDisplay();
     } else {
       appState.continuousViolationSeconds += 1;
@@ -1922,6 +1949,10 @@ export function updateProctoringHudDisplay() {
     } else if (appState.faceProctorState === "VERIFIED") {
       faceChip.className = "proctor-chip ok";
       faceChip.textContent = `Face Verified (${appState.currentLiveBiometricMatchPct.toFixed(1)}%)`;
+      if (popup) popup.style.display = "none";
+    } else if (appState.faceProctorState === "SOFT_ALIGN_HINT") {
+      faceChip.className = "proctor-chip warn";
+      faceChip.textContent = "Align Face Gently";
       if (popup) popup.style.display = "none";
     } else if (appState.faceProctorState === "CAMERA_COVERED") {
       faceChip.className = "proctor-chip danger";
@@ -2556,6 +2587,7 @@ function renderQuestionStepDots() {
 }
 
 export function stopAllInterviewTimersAndStreams() {
+  consecutiveExamFaceMismatchCount = 0;
   if (appState.globalInterviewClockIntervalId) {
     clearInterval(appState.globalInterviewClockIntervalId);
     appState.globalInterviewClockIntervalId = null;

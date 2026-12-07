@@ -314,11 +314,10 @@ export function markAllNotificationsAsRead(notifIds = [], scopeKey = "") {
 }
 
 export function appBelongsToCurrentCandidate(app, cand = null) {
-  const emailTarget = cand?.email || appState.currentCandidateEmail;
-  const sessionTarget = cand?.oauthTokenHash || appState.currentCandidateSessionHash;
-  if (!app || !emailTarget || !sessionTarget) return false;
-  const owner = app.ownerEmail || app.candidateEmail;
-  return owner === emailTarget && app.ownerSessionHash === sessionTarget;
+  const emailTarget = String(cand?.email || appState.currentCandidateEmail || "").trim().toLowerCase();
+  if (!app || !emailTarget) return false;
+  const owner = String(app.ownerEmail || app.candidateEmail || "").trim().toLowerCase();
+  return owner === emailTarget;
 }
 
 export function getActiveCandidateObject() {
@@ -368,11 +367,9 @@ export function getActiveCandidateObject() {
       college: source?.college || "",
       branch: source?.branch || "",
       cgpa: source?.cgpa || "",
-      gradYear: source?.gradYear || "2026",
+      gradYear: source?.gradYear || "",
       skills: source?.skills || "",
       resumeProjects: "",
-      oauthTokenHash:
-        source?.oauthTokenHash || appState.currentCandidateSessionHash || "active_session",
       lastLoginIso: new Date().toISOString()
     };
     appState.portalState.candidates[targetEmail] = fallbackCand;
@@ -398,9 +395,8 @@ export function savePortalAuthSession() {
         college: cand.college || "",
         branch: cand.branch || "",
         cgpa: cand.cgpa || "",
-        gradYear: cand.gradYear || "2026",
-        skills: cand.skills || "",
-        oauthTokenHash: cand.oauthTokenHash || appState.currentCandidateSessionHash || ""
+        gradYear: cand.gradYear || "",
+        skills: cand.skills || ""
       };
     }
   }
@@ -465,12 +461,29 @@ export function restorePortalAuthSession() {
     const raw = sessionStorage.getItem(AUTH_SESSION_KEY) || localStorage.getItem(AUTH_SESSION_KEY);
     if (raw) saved = JSON.parse(raw);
   } catch {}
-  if (!saved || !saved.activePortalRole) return false;
-  appState.rememberMeOnDevice = saved.rememberMe !== false;
+
+  const serverAuth = appState.portalState?.authSession;
+  if (serverAuth && !serverAuth.authenticated) {
+    if (saved) clearPortalAuthSession();
+    appState.activePortalRole = null;
+    appState.currentCandidateEmail = null;
+    appState.currentCandidateSessionHash = null;
+    return false;
+  }
+
+  let effectiveRole = saved?.activePortalRole || null;
+  let effectiveEmail = saved?.currentCandidateEmail || null;
+  if (serverAuth && serverAuth.authenticated) {
+    effectiveRole = serverAuth.role;
+    effectiveEmail = serverAuth.role === "CANDIDATE" ? serverAuth.email : null;
+  }
+
+  if (!effectiveRole) return false;
+  appState.rememberMeOnDevice = saved ? saved.rememberMe !== false : true;
 
   const hash = String(window.location.hash || "");
 
-  if (saved.activePortalRole === "ADMIN") {
+  if (effectiveRole === "ADMIN") {
     if (isAutomaticMode()) {
       clearPortalAuthSession();
       return false;
@@ -490,12 +503,12 @@ export function restorePortalAuthSession() {
     const hashRoute = hash.startsWith("#/admin/") ? hash.slice("#/admin/".length) : "";
     const chosen = validAdminRoutes.includes(hashRoute)
       ? hashRoute
-      : validAdminRoutes.includes(saved.activeAdminRoute)
+      : validAdminRoutes.includes(saved?.activeAdminRoute)
       ? saved.activeAdminRoute
       : "dashboard";
     appState.activeAdminRoute = chosen;
-    appState.adminAppFilterRole = saved.adminAppFilterRole || "ALL";
-    appState.selectedAdminReportRoleId = saved.selectedAdminReportRoleId || null;
+    appState.adminAppFilterRole = saved?.adminAppFilterRole || "ALL";
+    appState.selectedAdminReportRoleId = saved?.selectedAdminReportRoleId || null;
     savePortalAuthSession();
     try {
       window.history.replaceState({ portalRole: "ADMIN", route: chosen }, "", `#/admin/${chosen}`);
@@ -503,17 +516,13 @@ export function restorePortalAuthSession() {
     return true;
   }
 
-  if (saved.activePortalRole === "CANDIDATE" && saved.currentCandidateEmail) {
-    const targetEmail = saved.currentCandidateEmail.trim().toLowerCase();
+  if (effectiveRole === "CANDIDATE" && effectiveEmail) {
+    const targetEmail = effectiveEmail.trim().toLowerCase();
     appState.activePortalRole = "CANDIDATE";
     appState.currentCandidateEmail = targetEmail;
-    appState.currentCandidateSessionHash =
-      saved.currentCandidateSessionHash || saved.candidateSnapshot?.oauthTokenHash || "active_session";
+    appState.currentCandidateSessionHash = null;
 
-    const cand = getActiveCandidateObject();
-    if (cand && cand.oauthTokenHash) {
-      appState.currentCandidateSessionHash = cand.oauthTokenHash;
-    }
+    getActiveCandidateObject();
 
     const validCandRoutes = [
       "roles",
@@ -528,13 +537,13 @@ export function restorePortalAuthSession() {
     const hashRoute = hash.startsWith("#/candidate/") ? hash.slice("#/candidate/".length) : "";
     let chosen = validCandRoutes.includes(hashRoute)
       ? hashRoute
-      : validCandRoutes.includes(saved.activeCandidateRoute)
+      : validCandRoutes.includes(saved?.activeCandidateRoute)
       ? saved.activeCandidateRoute
       : "roles";
 
     // Preserve pre-interview studio onboarding across reloads if candidate was verifying camera/rules
     if (chosen === "interview") {
-      const targetAppId = saved.activeInterviewAppId;
+      const targetAppId = saved?.activeInterviewAppId;
       const app = (appState.portalState?.applications || []).find((a) => a.id === targetAppId);
       const role = app ? (appState.portalState?.roles || []).find((r) => r.id === app.roleId) : null;
       if (targetAppId && (!app || (app.status === "APPROVED_FOR_INTERVIEW" && role?.status !== "COMPLETED_RESULTS_RELEASED"))) {
@@ -548,7 +557,7 @@ export function restorePortalAuthSession() {
     }
 
     appState.activeCandidateRoute = chosen;
-    appState.selectedCandidateAttemptId = saved.selectedCandidateAttemptId || null;
+    appState.selectedCandidateAttemptId = saved?.selectedCandidateAttemptId || null;
     savePortalAuthSession();
     try {
       window.history.replaceState({ portalRole: "CANDIDATE", route: chosen }, "", `#/candidate/${chosen}`);

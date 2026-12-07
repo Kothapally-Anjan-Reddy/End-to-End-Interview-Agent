@@ -2,7 +2,7 @@
    Authentication Portal: 6-Slide Carousel, Fixed Split Form & Interactive Mascot
    ========================================================================== */
 
-import { callBackendApi, savePortalDatabase } from "./api.js";
+import { callBackendApi, callBackendApiWithStatus } from "./api.js";
 import { navigateToAdminRoute, navigateToCandidateRoute } from "./router.js";
 import {
   appState,
@@ -14,9 +14,9 @@ import {
 } from "./state.js";
 import {
   computeNameInitials,
-  computePbkdf2Sha256Hash,
-  computeSha256TokenDigest,
   escapeHtml,
+  sanitizeImageUrl,
+  sanitizeSafeUrl,
   showToast
 } from "./utils.js";
 
@@ -240,16 +240,14 @@ export function renderAuthPortalView() {
   if (candRememberBox) candRememberBox.checked = rememberPref;
   if (adminRememberBox) adminRememberBox.checked = rememberPref;
 
-  const adminEmail = (appState.portalState?.admin?.email || "").trim().toLowerCase();
   const remembered = getDeviceRememberedAccounts();
   const validAccounts = remembered.filter((acc) => {
     const emailKey = (acc.email || "").trim().toLowerCase();
     if (!emailKey) return false;
     if (acc.role === "ADMIN") {
-      if (autoMode) return false;
-      return Boolean(adminEmail && emailKey === adminEmail);
+      return !autoMode;
     }
-    return Boolean(appState.portalState?.candidates && appState.portalState.candidates[emailKey]);
+    return true;
   });
 
   if (validAccounts.length === 0) {
@@ -273,7 +271,7 @@ export function renderAuthPortalView() {
         const displayName = liveCand?.fullName || acc.fullName || (isAdmin ? "Administrator" : emailKey);
         const avatarColor = isAdmin ? "#059669" : liveCand?.avatarColor || acc.avatarColor || "#4f46e5";
         const initials = liveCand?.initials || acc.initials || (isAdmin ? "AD" : "C");
-        const photoUrl = liveCand?.photoDataUrl || acc.photoDataUrl || "";
+        const photoUrl = sanitizeImageUrl(liveCand?.photoDataUrl || acc.photoDataUrl || "", "");
         const avatarInner = photoUrl
           ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(displayName)}" />`
           : escapeHtml(initials);
@@ -298,15 +296,33 @@ export function renderAuthPortalView() {
       })
       .join("");
 
+    const adminEmail = (appState.portalState?.admin?.email || "").trim().toLowerCase();
     savedList.querySelectorAll("[data-device-acc-email]").forEach((row) => {
-      row.addEventListener("click", (e) => {
+      row.addEventListener("click", async (e) => {
         if (e.target.closest("[data-remove-remembered-email]")) return;
-        const email = row.getAttribute("data-device-acc-email");
+        const email = (row.getAttribute("data-device-acc-email") || "").trim().toLowerCase();
         const role = row.getAttribute("data-device-acc-role");
+        const sess = await callBackendApi(`/api/auth/session?_t=${Date.now()}`, { cache: "no-store" });
+        if (sess?.authenticated && sess.role === role && (role === "ADMIN" || sess.email === email)) {
+          if (sess.state) appState.portalState = sess.state;
+          if (role === "ADMIN") {
+            await finishAdminSessionLogin(sess.email || email, true);
+          } else {
+            await finishCandidateSessionLogin(email);
+          }
+          return;
+        }
         if (role === "ADMIN") {
-          finishAdminSessionLogin(email, true);
+          openAuthFormMode("admin");
+          const admInp = document.getElementById("adminEmailInput");
+          if (admInp) admInp.value = email || adminEmail;
+          document.getElementById("adminPasswordInput")?.focus();
+          showToast("Enter administrator password to sign back in.");
         } else {
-          finishCandidateSessionLogin(email);
+          openAuthFormMode("candidate");
+          switchCandidateAuthMode("login", email);
+          document.getElementById("candLoginPasswordInput")?.focus();
+          showToast("Enter your password to sign back in.");
         }
       });
     });
@@ -403,9 +419,9 @@ async function checkEmailVerificationAndEnter(email, showPendingToast = false) {
     });
     if (res && res.emailVerified) {
       stopVerificationStatusPolling();
-      const freshState = await callBackendApi(`/api/state?_t=${Date.now()}`, { cache: "no-store" });
-      if (freshState?.state?.candidates) {
-        appState.portalState = freshState.state;
+      const freshSession = await callBackendApi(`/api/auth/session?_t=${Date.now()}`, { cache: "no-store" });
+      if (freshSession?.state?.candidates) {
+        appState.portalState = freshSession.state;
       }
       if (appState.portalState?.candidates?.[cleanEmail]) {
         appState.portalState.candidates[cleanEmail].emailVerified = true;
@@ -461,7 +477,8 @@ async function sendAndShowEmailVerificationGate(email, fullName) {
         hintEl.innerHTML = "Live SMTP/Brevo credentials are not set in <code>.env</code>. Use the local verification button below to preview the verification screen.";
       }
       if (outboxWrap && outboxLink) {
-        outboxLink.href = res.verificationUrl;
+        outboxLink.href = sanitizeSafeUrl(res.verificationUrl, "#");
+        outboxLink.rel = "noopener noreferrer";
         outboxWrap.style.display = "block";
       }
     } else if (hintEl) {
@@ -506,185 +523,125 @@ async function finishCandidateSessionLogin(rawEmail) {
   }
 
   cand.lastLoginIso = new Date().toISOString();
-  await savePortalDatabase();
   appState.activePortalRole = "CANDIDATE";
   appState.currentCandidateEmail = cleanEmail;
-  appState.currentCandidateSessionHash = cand.oauthTokenHash;
+  appState.currentCandidateSessionHash = null;
   appState.lastCandidateNotifSig = "";
   appState.isNotifPopoverOpen = false;
   appState.routeHistoryStack = [];
   savePortalAuthSession();
-  showToast(`Signed in as ${cand.fullName}`);
+  showToast(`Signed in as ${cand.fullName || cleanEmail}`);
   navigateToCandidateRoute("roles", false);
 }
 
-export async function completeCandidatePasswordLogin(nameOrEmail, password) {
-  const cleanQuery = (nameOrEmail || "").trim().toLowerCase();
-  if (!cleanQuery || !password) {
-    showToast("Please enter both your full name and password.");
-    return;
-  }
-  if (!appState.portalState.candidates) appState.portalState.candidates = {};
-
-  const candidatesMap = appState.portalState.candidates;
-  let matches = [];
-  if (candidatesMap[cleanQuery]) {
-    matches = [candidatesMap[cleanQuery]];
-  } else {
-    matches = Object.values(candidatesMap).filter(
-      (c) => (c?.fullName || "").trim().toLowerCase() === cleanQuery
-    );
-  }
-
-  if (matches.length === 0) {
-    showToast("No account found with that name. Please Sign Up first or Continue with Google.");
+export async function completeCandidatePasswordLogin(emailInput, password) {
+  const cleanEmail = (emailInput || "").trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@") || !password) {
+    showToast("Please enter a valid email address and password.");
     return;
   }
 
-  let googleOnlyMatch = false;
-  for (const cand of matches) {
-    const emailKey = (cand.email || "").trim().toLowerCase();
-    const authDigest = await computeSha256TokenDigest(`auth_cand_${emailKey}_${password}`);
-    const googleDigest = await computeSha256TokenDigest(
-      `auth_cand_${emailKey}_google_oauth_${emailKey}`
-    );
+  const res = await callBackendApiWithStatus("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: cleanEmail, password })
+  });
 
-    if (!cand.oauthTokenHash || cand.oauthTokenHash === authDigest) {
-      if (cand.emailVerified === false) {
-        showToast("Please verify your email address before signing in.");
-        await sendAndShowEmailVerificationGate(emailKey, cand.fullName || emailKey);
-        return;
-      }
-      await finishCandidateSessionLogin(emailKey);
-      return;
-    }
-    if (cand.oauthTokenHash === googleDigest) {
-      googleOnlyMatch = true;
-    }
+  if (!res.ok || !res.data?.ok) {
+    showToast(res.error || "Invalid email or password.");
+    return;
   }
 
-  if (googleOnlyMatch) {
-    showToast("This account uses Google Sign-In. Click Continue with Google below.");
-  } else {
-    showToast("Incorrect full name or password.");
+  if (res.data.state) {
+    appState.portalState = res.data.state;
   }
+  const signedEmail = (res.data.email || cleanEmail).trim().toLowerCase();
+  const cand = appState.portalState?.candidates?.[signedEmail] || res.data.candidate;
+
+  const pwInp = document.getElementById("candLoginPasswordInput");
+  if (pwInp) pwInp.value = "";
+
+  if (res.data.emailVerified === false || cand?.emailVerified === false) {
+    showToast("Please verify your email address before entering your portal.");
+    await sendAndShowEmailVerificationGate(signedEmail, cand?.fullName || signedEmail);
+    return;
+  }
+
+  await finishCandidateSessionLogin(signedEmail);
 }
 
 export async function completeCandidatePasswordSignup(fullName, email, password) {
   const cleanName = (fullName || "").trim();
   const cleanEmail = (email || "").trim().toLowerCase();
-  if (!cleanName || !cleanEmail || !password || password.length < 6) {
+  if (!cleanName || !cleanEmail || !cleanEmail.includes("@") || !password || password.length < 6) {
     showToast("Enter your full name, a valid email, and a password (min 6 characters).");
     return;
   }
-  if (!appState.portalState.candidates) appState.portalState.candidates = {};
 
-  if (appState.portalState.candidates[cleanEmail]) {
-    const existingName = appState.portalState.candidates[cleanEmail].fullName || "";
+  const res = await callBackendApiWithStatus("/api/auth/signup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fullName: cleanName, email: cleanEmail, password })
+  });
+
+  if (res.status === 409) {
     showToast("An account with this email already exists. Please Sign In.");
-    switchCandidateAuthMode("login", existingName);
+    switchCandidateAuthMode("login", cleanEmail);
+    return;
+  }
+  if (!res.ok || !res.data?.ok) {
+    showToast(res.error || "Unable to create account right now.");
     return;
   }
 
-  const authDigest = await computeSha256TokenDigest(`auth_cand_${cleanEmail}_${password}`);
-  const initials = computeNameInitials(cleanName, cleanEmail);
-  appState.portalState.candidates[cleanEmail] = {
-    fullName: cleanName,
-    email: cleanEmail,
-    avatarColor: "#4f46e5",
-    initials,
-    photoDataUrl: "",
-    mobile: "",
-    cityState: "",
-    address: "",
-    tenthSchool: "",
-    tenthBoard: "",
-    tenthGrade: "",
-    tenthYear: "",
-    twelfthSchool: "",
-    twelfthBoard: "",
-    twelfthGrade: "",
-    twelfthYear: "",
-    college: "",
-    branch: "",
-    cgpa: "",
-    gradYear: "",
-    skills: "",
-    portfolioUrl: "",
-    resumeProjects: "",
-    oauthTokenHash: authDigest,
-    emailVerified: false,
-    lastLoginIso: new Date().toISOString()
-  };
-
-  await savePortalDatabase();
+  if (res.data.state) {
+    appState.portalState = res.data.state;
+  }
   const pwInp = document.getElementById("candSignupPasswordInput");
   if (pwInp) pwInp.value = "";
   showToast(`Verification email sent to ${cleanEmail}. Verify your inbox to activate.`);
   await sendAndShowEmailVerificationGate(cleanEmail, cleanName);
 }
 
-export async function completeCandidateGoogleSignIn(email, customName = null, password = "") {
+export async function completeCandidateGoogleSignIn(
+  email,
+  customName = null,
+  _password = "",
+  credential = "",
+  avatarUrl = ""
+) {
   const cleanEmail = (email || "").trim().toLowerCase();
-  if (!cleanEmail) return;
-  const inputSecret = password ? password : `google_oauth_${cleanEmail}`;
-  const authDigest = await computeSha256TokenDigest(`auth_cand_${cleanEmail}_${inputSecret}`);
+  if (!cleanEmail && !credential) return;
 
-  if (!appState.portalState.candidates) appState.portalState.candidates = {};
-
-  let isNewGoogleAccount = false;
-  let effectiveName = "";
-  if (!appState.portalState.candidates[cleanEmail]) {
-    isNewGoogleAccount = true;
-    const name = (customName || "").trim() || cleanEmail.split("@")[0];
-    effectiveName = name;
-    const initials = computeNameInitials(name, cleanEmail);
-    appState.portalState.candidates[cleanEmail] = {
-      fullName: name,
+  const res = await callBackendApiWithStatus("/api/auth/google", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      credential: credential || "",
       email: cleanEmail,
-      avatarColor: "#2563eb",
-      initials,
-      photoDataUrl: "",
-      mobile: "",
-      cityState: "",
-      address: "",
-      tenthSchool: "",
-      tenthBoard: "",
-      tenthGrade: "",
-      tenthYear: "",
-      twelfthSchool: "",
-      twelfthBoard: "",
-      twelfthGrade: "",
-      twelfthYear: "",
-      college: "",
-      branch: "",
-      cgpa: "",
-      gradYear: "",
-      skills: "",
-      portfolioUrl: "",
-      resumeProjects: "",
-      oauthTokenHash: authDigest,
-      emailVerified: false,
-      lastLoginIso: new Date().toISOString()
-    };
-  } else {
-    const existing = appState.portalState.candidates[cleanEmail];
-    if (customName && customName.trim()) {
-      existing.fullName = customName.trim();
-    }
-    effectiveName = existing.fullName || cleanEmail.split("@")[0];
-    existing.initials = computeNameInitials(existing.fullName, cleanEmail);
-  }
+      fullName: (customName || "").trim(),
+      avatarUrl: (avatarUrl || "").trim()
+    })
+  });
 
-  await savePortalDatabase();
-  const targetCand = appState.portalState.candidates[cleanEmail];
-  if (isNewGoogleAccount || targetCand.emailVerified === false) {
-    showToast(`Verify your email (${cleanEmail}) via the link sent to your inbox to prevent unverified access.`);
-    await sendAndShowEmailVerificationGate(cleanEmail, effectiveName);
+  if (!res.ok || !res.data?.ok) {
+    showToast(res.error || "Google Sign-In failed.");
     return;
   }
 
-  await finishCandidateSessionLogin(cleanEmail);
+  if (res.data.state) {
+    appState.portalState = res.data.state;
+  }
+  const signedEmail = (res.data.email || cleanEmail).trim().toLowerCase();
+  const cand = appState.portalState?.candidates?.[signedEmail] || res.data.candidate;
+
+  if (res.data.emailVerified === false || cand?.emailVerified === false) {
+    showToast(`Verify your email (${signedEmail}) via the link sent to your inbox to prevent unverified access.`);
+    await sendAndShowEmailVerificationGate(signedEmail, cand?.fullName || signedEmail);
+    return;
+  }
+
+  await finishCandidateSessionLogin(signedEmail);
 }
 
 function switchCandidateAuthMode(mode, prefillName = "") {
@@ -758,7 +715,13 @@ export function initGoogleIdentityServicesIfConfigured() {
               const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
               const payload = JSON.parse(atob(b64));
               if (payload?.email) {
-                await completeCandidateGoogleSignIn(payload.email, payload.name || "");
+                await completeCandidateGoogleSignIn(
+                  payload.email,
+                  payload.name || "",
+                  "",
+                  resp.credential || "",
+                  payload.picture || ""
+                );
               }
             } catch {}
           }
@@ -1026,18 +989,19 @@ export function wireAuthEvents() {
     }
     const email = document.getElementById("adminEmailInput").value.trim().toLowerCase();
     const pass = document.getElementById("adminPasswordInput").value;
-    const saltHex = appState.portalState?.admin?.saltHex || "";
-    const storedHash = appState.portalState?.admin?.passwordHash || "";
-    const computed = await computePbkdf2Sha256Hash(pass, saltHex, 10000);
-    const prefixedComputed = `pbkdf2_sha256$10000$${saltHex}$${computed}`;
-
-    if (
-      email === (appState.portalState?.admin?.email || "").toLowerCase() &&
-      (computed === storedHash || prefixedComputed === storedHash)
-    ) {
-      await finishAdminSessionLogin(email, false);
-    } else {
-      showToast("Invalid administrator credentials.");
+    const res = await callBackendApiWithStatus("/api/auth/admin-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: pass })
+    });
+    if (!res.ok || !res.data?.ok) {
+      showToast(res.error || "Invalid administrator credentials.");
+      return;
     }
+    if (res.data.state) {
+      appState.portalState = res.data.state;
+    }
+    document.getElementById("adminPasswordInput").value = "";
+    await finishAdminSessionLogin(res.data.email || email, false);
   });
 }

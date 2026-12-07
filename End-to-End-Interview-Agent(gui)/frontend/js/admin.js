@@ -118,7 +118,7 @@ function buildStage5CompositeBannerHtml(app) {
           Resume Fit (${rSc !== null ? `${rSc}%` : "N/A"} &times; 30%) + Interview Score (${iSc !== null ? `${iSc}%` : "N/A"} &times; 70%) = <strong>${cSc}/100</strong>
         </span>
       </div>
-      <a href="${escapeHtml(apiUrl(`/api/identity/log/${encodeURIComponent(app.id)}`))}" target="_blank" style="color:var(--accent);font-weight:600;text-decoration:none;">
+      <a href="${escapeHtml(apiUrl(`/api/identity/log/${encodeURIComponent(app.id)}`))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:none;">
         Identity Verification Log &nearr;
       </a>
     </div>
@@ -135,7 +135,7 @@ function buildStage4ReasoningTraceHtml(app) {
     <details style="margin-top:10px;padding:10px 12px;border-radius:8px;background:var(--accent-soft);border:1px solid rgba(59,130,246,0.22);font-size:12px;">
       <summary style="cursor:pointer;font-weight:700;color:var(--accent);display:flex;justify-content:space-between;">
         <span>Decision Audit Log (${traces.length} Decision Transitions)</span>
-        <a href="${escapeHtml(apiUrl(`/api/interview/trace/${encodeURIComponent(app.id)}`))}" target="_blank" style="color:var(--accent);font-weight:600;text-decoration:none;">Raw JSON &nearr;</a>
+        <a href="${escapeHtml(apiUrl(`/api/interview/trace/${encodeURIComponent(app.id)}`))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:none;">Raw JSON &nearr;</a>
       </summary>
       <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;">
         ${traces
@@ -1096,7 +1096,8 @@ export async function executeDeleteCompletedRole() {
   }
   try {
     const resp = await fetch(apiUrl(`/api/roles/${encodeURIComponent(roleId)}`), {
-      method: "DELETE"
+      method: "DELETE",
+      credentials: "include"
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok || !data?.ok) {
@@ -1360,7 +1361,7 @@ export function openAdminApplicationDetailModal(appId) {
              <strong style="color:var(--danger);">Identity Gate Alert:</strong> ${escapeHtml(app.identityReviewReason || "Live webcam verification failed")}<br/>
              <div style="display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap;">
                ${app.identityFailedFrameDataUrl ? `<img src="${app.identityFailedFrameDataUrl}" alt="Failed Frame" style="width:76px;height:56px;object-fit:cover;border-radius:6px;border:1px solid var(--danger);" />` : ""}
-               <a href="${escapeHtml(apiUrl(`/api/identity/log/${encodeURIComponent(app.id)}`))}" target="_blank" style="color:var(--accent);font-weight:600;text-decoration:none;">
+               <a href="${escapeHtml(apiUrl(`/api/identity/log/${encodeURIComponent(app.id)}`))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;text-decoration:none;">
                  Inspect identity_log_${escapeHtml(app.id)}.json &nearr;
                </a>
              </div>
@@ -1372,7 +1373,7 @@ export function openAdminApplicationDetailModal(appId) {
       app.scheduledSlot?.displayLabel
         ? `<div style="margin-top:10px;font-size:12px;color:var(--emerald);padding:8px 11px;border-radius:10px;background:var(--emerald-soft);border:1px solid rgba(16,185,129,0.25);">
              Confirmed Slot: <strong>${escapeHtml(app.scheduledSlot.displayLabel)}</strong> •
-             <a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(app.scheduledSlot.confirmationHtmlFile || "")}`))}" target="_blank" style="color:var(--accent);font-weight:600;">Ticket &nearr;</a>
+             <a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(app.scheduledSlot.confirmationHtmlFile || "")}`))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;">Ticket &nearr;</a>
            </div>`
         : ""
     }
@@ -3053,7 +3054,7 @@ export function wireAdminEvents() {
       outBox.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
           <strong style="font-size:12.5px;">Ranked Shortlist — ${escapeHtml(res.roleTitle)} (${res.totalApplicantsEvaluated} applicant(s))</strong>
-          <a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(res.artifactFile || "")}`))}" target="_blank" style="color:var(--accent);font-size:12px;font-weight:600;text-decoration:none;">Download JSON &nearr;</a>
+          <a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(res.artifactFile || "")}`))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-size:12px;font-weight:600;text-decoration:none;">Download JSON &nearr;</a>
         </div>
         ${
           res.rankedShortlist.length === 0
@@ -3065,7 +3066,7 @@ export function wireAdminEvents() {
                 <span><strong>#${s.rank} ${escapeHtml(s.candidateName)}</strong> (${escapeHtml(s.candidateEmail)}) — <span style="color:var(--text-muted);">${escapeHtml(s.evidenceJustification || "")}</span></span>
                 <span>
                   <span class="chip ${s.tier === "SHORTLISTED" ? "emerald" : s.tier === "WAITLIST_REVIEW" ? "amber" : "danger"}" style="font-size:10.5px;">${s.matchPercentage}% • ${escapeHtml(s.tier)}</span>
-                  ${s.scheduledSlot?.confirmationHtmlFile ? `<a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(s.scheduledSlot.confirmationHtmlFile)}`))}" target="_blank" style="margin-left:6px;color:var(--accent);font-weight:600;">Ticket &nearr;</a>` : ""}
+                  ${s.scheduledSlot?.confirmationHtmlFile ? `<a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(s.scheduledSlot.confirmationHtmlFile)}`))}" target="_blank" rel="noopener noreferrer" style="margin-left:6px;color:var(--accent);font-weight:600;">Ticket &nearr;</a>` : ""}
                 </span>
               </div>
             `
@@ -3120,7 +3121,7 @@ export function wireAdminEvents() {
                 (item) => `
             <div style="font-size:12px;padding:6px 8px;border-radius:8px;background:var(--bg-card);border:1px solid var(--border-subtle);margin-bottom:4px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
               <span><strong>${escapeHtml(item.candidateName)}</strong> (${item.matchScore}%) &rarr; ${escapeHtml(item.slot.displayLabel)}</span>
-              <a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(item.slot.confirmationHtmlFile || "")}`))}" target="_blank" style="color:var(--accent);font-weight:600;">Ticket (${escapeHtml(item.slot.confirmationId)}) &nearr;</a>
+              <a href="${escapeHtml(apiUrl(`/api/scheduling/artifact/${encodeURIComponent(item.slot.confirmationHtmlFile || "")}`))}" target="_blank" rel="noopener noreferrer" style="color:var(--accent);font-weight:600;">Ticket (${escapeHtml(item.slot.confirmationId)}) &nearr;</a>
             </div>
           `
               )
@@ -3214,27 +3215,22 @@ export function wireAdminEvents() {
     const curr = document.getElementById("adminCurrentPassInput").value;
     const next = document.getElementById("adminNewPassInput").value;
 
-    const currHash = await computePbkdf2Sha256Hash(
-      curr,
-      appState.portalState.admin.saltHex,
-      10000
-    );
-    if (currHash !== appState.portalState.admin.passwordHash) {
-      showToast("Current password is incorrect.");
-      return;
-    }
-    if (next.length < 6) {
-      showToast("New password must be at least 6 characters.");
+    if (!curr || next.length < 6) {
+      showToast("Enter your current password and a new password (min 6 characters).");
       return;
     }
 
-    const newSalt = generateSaltHex(16);
-    const newHash = await computePbkdf2Sha256Hash(next, newSalt, 10000);
-    appState.portalState.admin.saltHex = newSalt;
-    appState.portalState.admin.passwordHash = newHash;
-    appState.portalState.admin.passwordChanged = true;
-    appState.portalState.admin.updatedAt = new Date().toISOString();
-    await savePortalDatabase();
+    const resp = await fetch(apiUrl("/api/auth/admin-change-password"), {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: curr, newPassword: next })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok) {
+      showToast(data?.detail || "Unable to update administrator password.");
+      return;
+    }
 
     document.getElementById("adminChangePasswordForm").reset();
     showToast("Administrator password updated and saved to database.");
