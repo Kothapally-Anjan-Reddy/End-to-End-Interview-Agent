@@ -18,7 +18,14 @@ import cv2
 import numpy as np
 
 from models.schemas import VerifyFaceRequest
-from src.config import BLAZEFACE_MODEL_PATH, EFFICIENTDET_MODEL_PATH, GEMINI_API_KEY, IDENTITY_LOGS_DIR
+from src.config import (
+    BLAZEFACE_MODEL_PATH,
+    EFFICIENTDET_MODEL_PATH,
+    FACE_MATCH_EXAM_MIN_PCT,
+    FACE_MATCH_GATE_MIN_PCT,
+    GEMINI_API_KEY,
+    IDENTITY_LOGS_DIR,
+)
 from src.gemini_client import call_gemini_json, decode_data_url
 
 _mp_face_detector = None
@@ -190,8 +197,8 @@ def _detect_faces_multi_view(img_bgr: np.ndarray, detector: Any, strict_half_fac
 
         # 2) Zoomed horizontal & upper quadrants improve detection of smaller second faces behind candidate
         mid_w, mid_h = int(round(W * 0.58)), int(round(H * 0.62))
-        _run_crop(rgb[:mid_h, :mid_w], 0.0, 0.0, mid_w / W, mid_h / H, min_score=0.50, is_full=False)
-        _run_crop(rgb[:mid_h, W - mid_w:], (W - mid_w) / W, 0.0, mid_w / W, mid_h / H, min_score=0.50, is_full=False)
+        _run_crop(rgb[:mid_h, :mid_w], 0.0, 0.0, mid_w / W, mid_h / H, min_score=0.56, is_full=False)
+        _run_crop(rgb[:mid_h, W - mid_w:], (W - mid_w) / W, 0.0, mid_w / W, mid_h / H, min_score=0.56, is_full=False)
 
     clusters = _dedupe_normalized_boxes(collected, iou_thresh=0.22, center_dist_thresh=0.14, iom_thresh=0.42)
     return clusters, full_primary_det
@@ -341,13 +348,36 @@ def _extract_aligned_face_features(img_bgr: Optional[np.ndarray], strict_half_fa
     }
 
 
-FACE_MATCH_THRESHOLD_PCT = 58.0
+FACE_MATCH_THRESHOLD_PCT = FACE_MATCH_GATE_MIN_PCT
+FACE_MATCH_EXAM_THRESHOLD_PCT = FACE_MATCH_EXAM_MIN_PCT
+
+
+def _best_shifted_cosine(vec_a, vec_b) -> float:
+    """Compute max normalized cosine similarity over small ±2px face alignment shifts."""
+    if vec_a.size != 4096 or vec_b.size != 4096:
+        return float(np.dot(vec_a, vec_b))
+    a_img = vec_a.reshape(64, 64)
+    b_img = vec_b.reshape(64, 64)
+    a_patch = a_img[2:62, 2:62]
+    a_norm = float(np.linalg.norm(a_patch))
+    if a_norm <= 1e-6:
+        return 0.0
+    best_sim = -1.0
+    for dy in (-2, 0, 2):
+        for dx in (-2, 0, 2):
+            b_patch = b_img[2 + dy : 62 + dy, 2 + dx : 62 + dx]
+            b_norm = float(np.linalg.norm(b_patch))
+            if b_norm > 1e-6:
+                sim = float(np.sum(a_patch * b_patch) / (a_norm * b_norm))
+                if sim > best_sim:
+                    best_sim = sim
+    return max(0.0, best_sim)
 
 
 def _compare_face_features(live_f: Dict[str, Any], ref_f: Dict[str, Any]) -> float:
-    corr_int = float(np.dot(live_f["v_int"], ref_f["v_int"]))
-    corr_edge = float(np.dot(live_f["v_edge"], ref_f["v_edge"]))
-    geom_score = max(0.0, 1.0 - abs(live_f["geom_ratio"] - ref_f["geom_ratio"]) * 3.5)
+    corr_int = _best_shifted_cosine(live_f["v_int"], ref_f["v_int"])
+    corr_edge = _best_shifted_cosine(live_f["v_edge"], ref_f["v_edge"])
+    geom_score = max(0.0, 1.0 - abs(live_f["geom_ratio"] - ref_f["geom_ratio"]) * 2.0)
     raw_sim = 0.50 * corr_int + 0.44 * corr_edge + 0.06 * geom_score
     if raw_sim >= 0.46:
         pct = 78.0 + ((raw_sim - 0.46) / 0.44) * 21.0
@@ -373,7 +403,7 @@ def _append_identity_check_log(req: VerifyFaceRequest, res: Dict[str, Any]) -> s
         "singleFace": res.get("faceCount") == 1 and not bool(res.get("multipleFaces")),
         "faceCount": int(res.get("faceCount") or 0),
         "matchConfidence": float(res.get("matchPct") or 0.0),
-        "confidenceThreshold": FACE_MATCH_THRESHOLD_PCT,
+        "confidenceThreshold": FACE_MATCH_EXAM_THRESHOLD_PCT if (req.checkPhase == "MID_SESSION_PROCTOR") else FACE_MATCH_THRESHOLD_PCT,
         "phoneDetected": bool(res.get("phoneDetected")),
         "state": res.get("state"),
         "passed": res.get("state") == "VERIFIED" and not bool(res.get("phoneDetected")),
@@ -469,25 +499,31 @@ def _evaluate_live_camera_frame(req: VerifyFaceRequest) -> Dict[str, Any]:
     app_match = _compare_face_features(live_feat, ref_feat) if (ref_feat and ref_feat.get("has_face")) else None
     anchor_match = _compare_face_features(live_feat, anchor_feat) if (anchor_feat and anchor_feat.get("has_face")) else None
 
+    check_phase = req.checkPhase or "PRE_INTERVIEW_GATE"
+    is_exam_phase = check_phase == "MID_SESSION_PROCTOR"
+    active_min_pct = FACE_MATCH_EXAM_THRESHOLD_PCT if is_exam_phase else FACE_MATCH_THRESHOLD_PCT
+    anchor_min_pct = 36.0 if is_exam_phase else 44.0
+
     if app_match is not None and anchor_match is not None:
-        match_pct = round(0.45 * app_match + 0.55 * anchor_match, 1)
-        is_same = (match_pct >= FACE_MATCH_THRESHOLD_PCT) and (anchor_match >= 55.0)
+        match_pct = round(0.42 * app_match + 0.58 * anchor_match, 1)
+        is_same = (match_pct >= active_min_pct) and (anchor_match >= anchor_min_pct)
     elif app_match is not None:
         match_pct = app_match
-        is_same = match_pct >= FACE_MATCH_THRESHOLD_PCT
+        is_same = match_pct >= active_min_pct
     elif anchor_match is not None:
         match_pct = anchor_match
-        is_same = match_pct >= FACE_MATCH_THRESHOLD_PCT
+        is_same = match_pct >= active_min_pct
     elif has_ref_input:
         # Reference photo provided but no clear face descriptor could be built locally; wait cleanly for Gemini Vision
         match_pct = 55.0 if live_feat.get("confidence", 0) >= 0.55 else 45.0
         is_same = False
     else:
         match_pct = 74.0 if live_feat.get("confidence", 0) >= 0.50 else 54.0
-        is_same = match_pct >= FACE_MATCH_THRESHOLD_PCT
+        is_same = match_pct >= active_min_pct
 
     mismatch_hold_active = time.time() < _recent_deep_mismatch_until.get(session_key, 0.0)
-    if mismatch_hold_active and not req.deepCheck and match_pct < 76.0:
+    hold_recovery_pct = 62.0 if (req.checkPhase == "MID_SESSION_PROCTOR") else 72.0
+    if mismatch_hold_active and not req.deepCheck and match_pct < hold_recovery_pct:
         is_same = False
 
     phone_detected = local_phone_detected
@@ -554,7 +590,7 @@ def _evaluate_live_camera_frame(req: VerifyFaceRequest) -> Dict[str, Any]:
                 g_score = float(gem_vis.get("matchScore", match_pct))
                 local_base = app_match if app_match is not None else match_pct
                 match_pct = round(0.70 * g_score + 0.30 * local_base, 1)
-                is_same = bool(gem_vis.get("isSamePerson", True)) and match_pct >= FACE_MATCH_THRESHOLD_PCT
+                is_same = bool(gem_vis.get("isSamePerson", True)) and match_pct >= active_min_pct
                 if not is_same:
                     _recent_deep_mismatch_until[session_key] = time.time() + 12.0
                 else:
@@ -571,6 +607,25 @@ def _evaluate_live_camera_frame(req: VerifyFaceRequest) -> Dict[str, Any]:
         and (req.deepCheck or not GEMINI_API_KEY)
     ):
         _live_session_anchor_cache[session_key] = live_feat
+    elif (
+        is_same
+        and not phone_detected
+        and (req.checkPhase or "") == "MID_SESSION_PROCTOR"
+        and match_pct >= 54.0
+        and session_key in _live_session_anchor_cache
+    ):
+        prev = _live_session_anchor_cache[session_key]
+        if prev.get("v_int") is not None and live_feat.get("v_int") is not None:
+            blended_int = 0.85 * prev["v_int"] + 0.15 * live_feat["v_int"]
+            blended_edge = 0.85 * prev["v_edge"] + 0.15 * live_feat["v_edge"]
+            norm_int = float(np.linalg.norm(blended_int))
+            norm_edge = float(np.linalg.norm(blended_edge))
+            if norm_int > 1e-6 and norm_edge > 1e-6:
+                _live_session_anchor_cache[session_key] = {
+                    "v_int": blended_int / norm_int,
+                    "v_edge": blended_edge / norm_edge,
+                    "geom_ratio": 0.85 * prev["geom_ratio"] + 0.15 * live_feat["geom_ratio"],
+                }
 
     return {
         "hasFace": True,

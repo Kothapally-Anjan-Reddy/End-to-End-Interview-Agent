@@ -17,8 +17,9 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import datetime
-from typing import Any, Dict
-from urllib.parse import quote
+from typing import Any, Dict, Optional
+from urllib.parse import quote, urlparse
+import urllib.request
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,12 +27,17 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from models.schemas import (
+    AdminChangePasswordRequest,
+    AdminLoginRequest,
     AnalyzeResumeRequest,
     AutomaticFinalizeInterviewRequest,
     AutomaticProcessApplicationRequest,
     AutoScheduleRequest,
     BatchDeadlineEmailRequest,
     BatchResultsEmailRequest,
+    CandidateGoogleAuthRequest,
+    CandidateLoginRequest,
+    CandidateSignupRequest,
     DeleteCandidateAccountRequest,
     DeleteVideosRequest,
     EmailNotificationRequest,
@@ -75,9 +81,22 @@ from src.database import (
     get_interview_video_db,
     init_database,
     load_state_from_db,
+    merge_scoped_state_db,
+    mutate_state_atomic,
     reset_portal_state_db,
     save_interview_video_db,
     save_state_to_db,
+)
+from src.security import (
+    clear_session_cookie,
+    enforce_rate_limit,
+    get_session_from_request,
+    hash_password_pbkdf2,
+    require_authenticated_session,
+    sanitize_state_for_session,
+    set_session_cookie,
+    verify_admin_password,
+    verify_candidate_password,
 )
 from src.email_service import (
     build_email_content,
@@ -109,12 +128,35 @@ async def _portal_lifespan(_app: FastAPI):
     yield
 
 
+_CORS_ORIGINS = list(getattr(cfg, "CORS_ALLOWED_ORIGINS", []) or [])
+if getattr(cfg, "PORTAL_PUBLIC_URL", ""):
+    _pub = cfg.PORTAL_PUBLIC_URL.strip().rstrip("/")
+    if _pub and _pub not in _CORS_ORIGINS:
+        _CORS_ORIGINS.append(_pub)
+
 app = FastAPI(title="Institute AI Interview & Placement Portal (Modular v8)", lifespan=_portal_lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_CORS_ORIGINS,
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+)
+
+
+_CSP_POLICY = (
+    "default-src 'self'; "
+    "script-src 'self' https://accounts.google.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob: https:; "
+    "media-src 'self' blob: data:; "
+    "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com; "
+    "frame-src 'self' https://accounts.google.com; "
+    "object-src 'none'; "
+    "base-uri 'self'; "
+    "frame-ancestors 'self'"
 )
 
 
@@ -122,13 +164,21 @@ app.add_middleware(
 async def add_no_cache_headers_for_frontend(request: Request, call_next):
     response = await call_next(request)
     path = request.url.path or ""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()",
+    )
+    response.headers.setdefault("Content-Security-Policy", _CSP_POLICY)
     if (
         path == "/"
         or path.startswith("/js/")
         or path.startswith("/css/")
         or path.startswith("/partials/")
         or path.startswith("/frontend/")
-        or path in ("/api/state", "/api/candidate/notifications", "/api/config")
+        or path in ("/api/state", "/api/auth/session", "/api/candidate/notifications", "/api/config")
     ):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
@@ -196,9 +246,73 @@ def _require_manual_mode() -> None:
         )
 
 
-@app.post("/api/admin/email-config")
-async def route_update_email_config(req: UpdateGmailConfigRequest):
+def _require_admin_access(request: Request) -> Dict[str, Any]:
     _require_manual_mode()
+    return require_authenticated_session(request, required_role="ADMIN")
+
+
+def _assert_app_owner_or_admin(session: Dict[str, Any], state: Dict[str, Any], application_id: str) -> Dict[str, Any]:
+    apps = state.get("applications") or []
+    app_obj = next((a for a in apps if isinstance(a, dict) and a.get("id") == application_id), None)
+    if not app_obj:
+        raise HTTPException(status_code=404, detail="Application not found.")
+    if session["role"] == "ADMIN":
+        return app_obj
+    owner = str(app_obj.get("ownerEmail") or app_obj.get("candidateEmail") or "").strip().lower()
+    if owner != session["email"]:
+        raise HTTPException(status_code=403, detail="You are not authorized to access this assessment record.")
+    return app_obj
+
+
+def _sanitize_redirect_url(raw_url: str, fallback_base: str) -> str:
+    candidate = (raw_url or "").strip()
+    if not candidate:
+        return (fallback_base or "/").strip() or "/"
+    if candidate.startswith("/") and not candidate.startswith("//"):
+        return candidate
+    parsed = urlparse(candidate)
+    if parsed.scheme not in ("http", "https"):
+        return "/"
+    host = (parsed.hostname or "").lower()
+    pub_host = (urlparse(cfg.PORTAL_PUBLIC_URL).hostname or "").lower()
+    base_host = (urlparse(fallback_base).hostname or "").lower()
+    if host in ("localhost", "127.0.0.1", pub_host, base_host):
+        return candidate
+    return "/"
+
+
+def _pick_avatar_color(email: str) -> str:
+    palette = ("#4F46E5", "#0284C7", "#059669", "#7C3AED", "#DB2777", "#D97706")
+    idx = sum(ord(ch) for ch in (email or "u")) % len(palette)
+    return palette[idx]
+
+
+def _make_initials(full_name: str, email: str) -> str:
+    parts = [p for p in (full_name or "").strip().split() if p]
+    if len(parts) >= 2:
+        return f"{parts[0][0]}{parts[-1][0]}".upper()
+    if parts:
+        return parts[0][:2].upper()
+    prefix = (email or "CA").split("@")[0].strip()
+    return (prefix[:2] or "CA").upper()
+
+
+def _verify_google_id_token_sync(credential: str) -> Optional[Dict[str, Any]]:
+    if not (credential or "").strip():
+        return None
+    url = f"https://oauth2.googleapis.com/tokeninfo?id_token={quote(credential.strip())}"
+    with urllib.request.urlopen(url, timeout=6) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    if cfg.GOOGLE_CLIENT_ID and data.get("aud") != cfg.GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+    if str(data.get("email_verified", "")).lower() != "true":
+        raise HTTPException(status_code=401, detail="Google account email is not verified.")
+    return data
+
+
+@app.post("/api/admin/email-config")
+async def route_update_email_config(req: UpdateGmailConfigRequest, request: Request):
+    _require_admin_access(request)
     sender = (req.senderEmail or "").strip()
     provider = (req.provider or "auto").strip().lower() or "auto"
     brevo_key = (req.brevoApiKey or "").strip()
@@ -259,7 +373,9 @@ async def route_update_email_config(req: UpdateGmailConfigRequest):
 
 
 @app.post("/api/resume/parse-file")
-async def route_parse_resume_file(req: ParseResumeRequest):
+async def route_parse_resume_file(req: ParseResumeRequest, request: Request):
+    enforce_rate_limit(request, "parse_resume", 25, 60)
+    require_authenticated_session(request)
     raw_b64 = (req.fileDataBase64 or "").split(",", 1)[-1].strip()
     try:
         raw_bytes = base64.b64decode(raw_b64)
@@ -332,17 +448,17 @@ async def route_parse_resume_file(req: ParseResumeRequest):
 
 
 @app.get("/api/roles/{role_id}/shortlist")
-async def route_get_role_shortlist(role_id: str):
-    _require_manual_mode()
-    res = build_ranked_shortlist(role_id)
+async def route_get_role_shortlist(role_id: str, request: Request):
+    _require_admin_access(request)
+    res = await run_in_threadpool(build_ranked_shortlist, role_id)
     if not res.get("ok"):
         raise HTTPException(status_code=404, detail=res.get("error", "Role not found"))
     return res
 
 
 @app.post("/api/scheduling/auto-assign")
-async def route_auto_schedule(req: AutoScheduleRequest):
-    _require_manual_mode()
+async def route_auto_schedule(req: AutoScheduleRequest, request: Request):
+    _require_admin_access(request)
     res = await run_in_threadpool(
         auto_schedule_shortlisted_candidates,
         req.roleId,
@@ -362,7 +478,8 @@ async def route_auto_schedule(req: AutoScheduleRequest):
 
 
 @app.get("/api/scheduling/artifact/{filename}")
-async def api_get_schedule_artifact(filename: str):
+async def api_get_schedule_artifact(filename: str, request: Request):
+    _require_admin_access(request)
     safe_name = filename.replace("/", "").replace("\\", "")
     target = cfg.SCHEDULE_LOGS_DIR / safe_name
     if target.exists() and target.is_file():
@@ -371,7 +488,16 @@ async def api_get_schedule_artifact(filename: str):
 
 
 @app.get("/api/identity/log/{log_id}")
-async def api_get_identity_log(log_id: str):
+async def api_get_identity_log(log_id: str, request: Request):
+    session = require_authenticated_session(request)
+    state = await run_in_threadpool(load_state_from_db) or {}
+    if session["role"] != "ADMIN":
+        matched = next(
+            (a for a in (state.get("applications") or []) if a.get("id") == log_id or f"gate_{a.get('id')}" == log_id),
+            None,
+        )
+        if matched and str(matched.get("ownerEmail") or matched.get("candidateEmail") or "").strip().lower() != session["email"]:
+            raise HTTPException(status_code=403, detail="Unauthorized identity log access.")
     safe_id = re.sub(r"[^a-zA-Z0-9_-]", "_", log_id.strip())
     target = cfg.IDENTITY_LOGS_DIR / f"identity_log_{safe_id}.json"
     if not target.exists():
@@ -380,7 +506,13 @@ async def api_get_identity_log(log_id: str):
 
 
 @app.get("/api/interview/trace/{trace_id}")
-async def api_get_interview_trace(trace_id: str):
+async def api_get_interview_trace(trace_id: str, request: Request):
+    session = require_authenticated_session(request)
+    state = await run_in_threadpool(load_state_from_db) or {}
+    if session["role"] != "ADMIN":
+        matched = next((a for a in (state.get("applications") or []) if a.get("id") == trace_id), None)
+        if matched and str(matched.get("ownerEmail") or matched.get("candidateEmail") or "").strip().lower() != session["email"]:
+            raise HTTPException(status_code=403, detail="Unauthorized interview trace access.")
     safe_id = re.sub(r"[^a-zA-Z0-9_-]", "_", trace_id.strip())
     target = cfg.INTERVIEW_TRACES_DIR / f"reasoning_trace_{safe_id}.json"
     if not target.exists():
@@ -389,23 +521,32 @@ async def api_get_interview_trace(trace_id: str):
 
 
 @app.get("/api/logs")
-async def api_list_logs():
-    return list_recent_api_logs(40)
+async def api_list_logs(request: Request):
+    _require_admin_access(request)
+    return await run_in_threadpool(list_recent_api_logs, 40)
 
 
 @app.get("/api/email/logs")
-async def api_list_email_logs():
-    return list_email_logs(40)
+async def api_list_email_logs(request: Request):
+    _require_admin_access(request)
+    return await run_in_threadpool(list_email_logs, 40)
 
 
 @app.get("/api/candidate/notifications")
-async def api_candidate_notifications(emails: str = ""):
-    target_set = {
-        e.strip().lower()
-        for e in (emails or "").split(",")
-        if e.strip() and "@" in e
-    }
-    all_logs = list_email_logs(120)
+async def api_candidate_notifications(request: Request, emails: str = ""):
+    session = get_session_from_request(request)
+    if not session:
+        return {"count": 0, "notifications": []}
+    if session["role"] == "ADMIN":
+        target_set = {
+            e.strip().lower()
+            for e in (emails or "").split(",")
+            if e.strip() and "@" in e
+        }
+    else:
+        target_set = {session["email"]}
+
+    all_logs = await run_in_threadpool(list_email_logs, 120)
     matched = []
     for item in all_logs.get("recentEmails") or []:
         if item.get("eventType") == "EMAIL_VERIFICATION":
@@ -415,7 +556,7 @@ async def api_candidate_notifications(emails: str = ""):
             matched.append(item)
 
     if not matched and target_set:
-        state = load_state_from_db() or {}
+        state = await run_in_threadpool(load_state_from_db) or {}
         cands = state.get("candidates") or {}
         for em in target_set:
             c_obj = cands.get(em)
@@ -443,8 +584,19 @@ async def api_candidate_notifications(emails: str = ""):
 
 
 @app.get("/api/email/preview/{filename}")
-async def api_preview_email_html(filename: str):
+async def api_preview_email_html(filename: str, request: Request):
+    session = require_authenticated_session(request)
     safe_name = filename.replace("/", "").replace("\\", "")
+    if session["role"] != "ADMIN":
+        all_logs = await run_in_threadpool(list_email_logs, 150)
+        allowed = any(
+            isinstance(item, dict)
+            and (item.get("previewFile") == safe_name or item.get("filename") == safe_name)
+            and str(item.get("recipient") or "").strip().lower() == session["email"]
+            for item in (all_logs.get("recentEmails") or [])
+        )
+        if not allowed:
+            raise HTTPException(status_code=403, detail="Unauthorized email preview access.")
     target = cfg.EMAIL_LOGS_DIR / safe_name
     if target.exists() and target.is_file():
         return FileResponse(target)
@@ -478,14 +630,20 @@ def _dispatch_email_batch(tasks: list) -> dict:
 
 
 @app.post("/api/email/notify")
-async def route_email_notify(req: EmailNotificationRequest):
+async def route_email_notify(req: EmailNotificationRequest, request: Request):
+    enforce_rate_limit(request, "email_notify", 20, 60)
+    session = require_authenticated_session(request)
+    if session["role"] != "ADMIN":
+        target_rec = str(req.candidateEmail or "").strip().lower()
+        if target_rec != session["email"]:
+            raise HTTPException(status_code=403, detail="Candidates may only dispatch notifications for their own account.")
     res = await run_in_threadpool(send_email_sync, req.eventType, req.model_dump())
     return {"eventType": req.eventType, "recipient": req.candidateEmail, **res}
 
 
 @app.post("/api/email/notify-deadline")
-async def route_email_notify_deadline(req: BatchDeadlineEmailRequest):
-    _require_manual_mode()
+async def route_email_notify_deadline(req: BatchDeadlineEmailRequest, request: Request):
+    _require_admin_access(request)
     tasks = []
     for r in req.recipients:
         email = (r.get("email") or "").strip()
@@ -504,8 +662,8 @@ async def route_email_notify_deadline(req: BatchDeadlineEmailRequest):
 
 
 @app.post("/api/email/notify-results")
-async def route_email_notify_results(req: BatchResultsEmailRequest):
-    _require_manual_mode()
+async def route_email_notify_results(req: BatchResultsEmailRequest, request: Request):
+    _require_admin_access(request)
     tasks = []
     for r in req.recipients:
         email = (r.get("email") or "").strip()
@@ -529,13 +687,12 @@ async def route_email_notify_results(req: BatchResultsEmailRequest):
 
 
 @app.post("/api/email/test")
-async def route_email_test(req: TestEmailRequest):
-    _require_manual_mode()
+async def route_email_test(req: TestEmailRequest, request: Request):
+    _require_admin_access(request)
     return await run_in_threadpool(send_test_email_sync, req.recipientEmail)
 
 
-@app.get("/api/state")
-async def api_get_state():
+def _ensure_initial_state_sync() -> Dict[str, Any]:
     state = load_state_from_db()
     if not isinstance(state, dict) or not state.get("admin"):
         existing_cands = state.get("candidates") if isinstance(state, dict) else {}
@@ -549,17 +706,262 @@ async def api_get_state():
     elif cfg.is_automatic_mode() and not state.get("roles"):
         state["roles"] = build_clean_bootstrap_state(seed_roles=True)["roles"]
         save_state_to_db(state)
-    return {"state": state, "databaseEngine": get_active_db_engine()}
+    return state
+
+
+@app.get("/api/auth/session")
+async def route_auth_session(request: Request):
+    session = get_session_from_request(request)
+    full_state = await run_in_threadpool(_ensure_initial_state_sync)
+    safe_state = sanitize_state_for_session(full_state, session)
+    if not session:
+        return {"authenticated": False, "role": None, "email": None, "state": safe_state}
+    return {
+        "authenticated": True,
+        "role": session["role"],
+        "email": session["email"],
+        "state": safe_state,
+    }
+
+
+@app.post("/api/auth/signup")
+async def route_auth_signup(req: CandidateSignupRequest, request: Request, response: Response):
+    clean_email = (req.email or "").strip().lower()
+    enforce_rate_limit(request, "auth_signup", 12, 60, clean_email)
+    if not clean_email or "@" not in clean_email:
+        raise HTTPException(status_code=400, detail="Enter a valid email address.")
+    if not req.password or len(req.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+
+    clean_name = (req.fullName or "").strip() or clean_email.split("@")[0]
+
+    def _create_candidate(state: Dict[str, Any]):
+        if not state.get("admin"):
+            boot = build_clean_bootstrap_state(seed_roles=cfg.is_automatic_mode())
+            state.setdefault("roles", boot["roles"])
+            state.setdefault("admin", boot["admin"])
+        cands = state.setdefault("candidates", {})
+        if clean_email in cands and isinstance(cands[clean_email], dict) and cands[clean_email].get("oauthTokenHash"):
+            raise HTTPException(status_code=409, detail="An account with this email already exists. Please sign in.")
+        pw_hash = hash_password_pbkdf2(req.password)
+        cand_obj = {
+            "email": clean_email,
+            "fullName": clean_name,
+            "authProvider": "EMAIL",
+            "oauthTokenHash": pw_hash,
+            "avatarColor": _pick_avatar_color(clean_email),
+            "initials": _make_initials(clean_name, clean_email),
+            "avatarDataUrl": "",
+            "photoDataUrl": "",
+            "mobile": "",
+            "cityState": "",
+            "address": "",
+            "college": "",
+            "branch": "",
+            "cgpa": "",
+            "gradYear": "",
+            "tenthInstitution": "",
+            "tenthGrade": "",
+            "twelfthInstitution": "",
+            "twelfthGrade": "",
+            "skills": "",
+            "resumeProjects": "",
+            "resumeFileName": "",
+            "resumeFileDataUrl": "",
+            "emailVerified": False,
+            "tourCompleted": False,
+            "lastLoginIso": datetime.now().isoformat(timespec="seconds"),
+        }
+        cands[clean_email] = cand_obj
+        return cand_obj
+
+    full_state, _ = await run_in_threadpool(mutate_state_atomic, _create_candidate)
+    session = {"role": "CANDIDATE", "email": clean_email}
+    set_session_cookie(request, response, "CANDIDATE", clean_email)
+    safe_state = sanitize_state_for_session(full_state, session)
+    return {
+        "ok": True,
+        "role": "CANDIDATE",
+        "email": clean_email,
+        "emailVerified": False,
+        "candidate": safe_state["candidates"].get(clean_email),
+        "state": safe_state,
+    }
+
+
+@app.post("/api/auth/login")
+async def route_auth_login(req: CandidateLoginRequest, request: Request, response: Response):
+    clean_email = (req.email or "").strip().lower()
+    enforce_rate_limit(request, "auth_login", 15, 60, clean_email)
+    if not clean_email or "@" not in clean_email or not req.password:
+        raise HTTPException(status_code=400, detail="Valid email and password are required.")
+
+    def _verify_and_login(state: Dict[str, Any]):
+        cands = state.get("candidates") or {}
+        cand = cands.get(clean_email)
+        if not isinstance(cand, dict) or not cand.get("oauthTokenHash"):
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+        matched, needs_upgrade = verify_candidate_password(clean_email, req.password, str(cand.get("oauthTokenHash") or ""))
+        if not matched:
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+        if needs_upgrade:
+            cand["oauthTokenHash"] = hash_password_pbkdf2(req.password)
+        cand["lastLoginIso"] = datetime.now().isoformat(timespec="seconds")
+        cands[clean_email] = cand
+        return cand
+
+    full_state, cand = await run_in_threadpool(mutate_state_atomic, _verify_and_login)
+    session = {"role": "CANDIDATE", "email": clean_email}
+    set_session_cookie(request, response, "CANDIDATE", clean_email)
+    safe_state = sanitize_state_for_session(full_state, session)
+    return {
+        "ok": True,
+        "role": "CANDIDATE",
+        "email": clean_email,
+        "emailVerified": bool(cand.get("emailVerified")),
+        "candidate": safe_state["candidates"].get(clean_email),
+        "state": safe_state,
+    }
+
+
+@app.post("/api/auth/google")
+async def route_auth_google(req: CandidateGoogleAuthRequest, request: Request, response: Response):
+    enforce_rate_limit(request, "auth_google", 15, 60)
+    clean_email = (req.email or "").strip().lower()
+    clean_name = (req.fullName or "").strip()
+    avatar_url = (req.avatarUrl or "").strip()
+
+    token_info = None
+    verified_by_google = False
+    if req.credential and cfg.GOOGLE_CLIENT_ID:
+        token_info = await run_in_threadpool(_verify_google_id_token_sync, req.credential)
+        if token_info:
+            verified_by_google = True
+            clean_email = str(token_info.get("email") or "").strip().lower()
+            clean_name = str(token_info.get("name") or clean_name).strip()
+            avatar_url = str(token_info.get("picture") or avatar_url).strip()
+    elif not clean_email or "@" not in clean_email:
+        raise HTTPException(status_code=400, detail="Valid Google email is required.")
+
+    if not clean_name:
+        clean_name = clean_email.split("@")[0]
+
+    def _upsert_google_candidate(state: Dict[str, Any]):
+        if not state.get("admin"):
+            boot = build_clean_bootstrap_state(seed_roles=cfg.is_automatic_mode())
+            state.setdefault("roles", boot["roles"])
+            state.setdefault("admin", boot["admin"])
+        cands = state.setdefault("candidates", {})
+        existing = cands.get(clean_email) if isinstance(cands.get(clean_email), dict) else {}
+        is_verified = bool(verified_by_google or existing.get("emailVerified") is True)
+        cand_obj = {
+            "email": clean_email,
+            "fullName": existing.get("fullName") or clean_name,
+            "authProvider": "GOOGLE",
+            "oauthTokenHash": existing.get("oauthTokenHash") or hash_password_pbkdf2(secrets.token_urlsafe(24)),
+            "avatarColor": existing.get("avatarColor") or _pick_avatar_color(clean_email),
+            "initials": existing.get("initials") or _make_initials(clean_name, clean_email),
+            "avatarDataUrl": avatar_url or existing.get("avatarDataUrl") or "",
+            "photoDataUrl": existing.get("photoDataUrl") or "",
+            "mobile": existing.get("mobile") or "",
+            "cityState": existing.get("cityState") or "",
+            "address": existing.get("address") or "",
+            "college": existing.get("college") or "",
+            "branch": existing.get("branch") or "",
+            "cgpa": existing.get("cgpa") or "",
+            "gradYear": existing.get("gradYear") or "",
+            "tenthInstitution": existing.get("tenthInstitution") or "",
+            "tenthGrade": existing.get("tenthGrade") or "",
+            "twelfthInstitution": existing.get("twelfthInstitution") or "",
+            "twelfthGrade": existing.get("twelfthGrade") or "",
+            "skills": existing.get("skills") or "",
+            "resumeProjects": existing.get("resumeProjects") or "",
+            "resumeFileName": existing.get("resumeFileName") or "",
+            "resumeFileDataUrl": existing.get("resumeFileDataUrl") or "",
+            "emailVerified": is_verified,
+            "verifiedAtIso": existing.get("verifiedAtIso") or (datetime.now().isoformat(timespec="seconds") if is_verified else None),
+            "tourCompleted": bool(existing.get("tourCompleted", False)),
+            "lastLoginIso": datetime.now().isoformat(timespec="seconds"),
+        }
+        cands[clean_email] = cand_obj
+        return cand_obj
+
+    full_state, cand = await run_in_threadpool(mutate_state_atomic, _upsert_google_candidate)
+    session = {"role": "CANDIDATE", "email": clean_email}
+    set_session_cookie(request, response, "CANDIDATE", clean_email)
+    safe_state = sanitize_state_for_session(full_state, session)
+    return {
+        "ok": True,
+        "role": "CANDIDATE",
+        "email": clean_email,
+        "emailVerified": bool(cand.get("emailVerified")),
+        "candidate": safe_state["candidates"].get(clean_email),
+        "state": safe_state,
+    }
+
+
+@app.post("/api/auth/admin-login")
+async def route_auth_admin_login(req: AdminLoginRequest, request: Request, response: Response):
+    _require_manual_mode()
+    clean_email = (req.email or "").strip().lower()
+    enforce_rate_limit(request, "admin_login", 10, 60, clean_email)
+    full_state = await run_in_threadpool(_ensure_initial_state_sync)
+    admin_record = full_state.get("admin") or {}
+    if not verify_admin_password(clean_email, req.password, admin_record):
+        raise HTTPException(status_code=401, detail="Invalid administrator email or password.")
+
+    session = {"role": "ADMIN", "email": clean_email}
+    set_session_cookie(request, response, "ADMIN", clean_email)
+    safe_state = sanitize_state_for_session(full_state, session)
+    return {"ok": True, "role": "ADMIN", "email": clean_email, "state": safe_state}
+
+
+@app.post("/api/auth/admin-change-password")
+async def route_auth_admin_change_password(req: AdminChangePasswordRequest, request: Request):
+    session = _require_admin_access(request)
+    if not req.newPassword or len(req.newPassword) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+
+    def _update_admin_pw(state: Dict[str, Any]):
+        admin_record = state.setdefault("admin", {})
+        if not verify_admin_password(session["email"], req.currentPassword, admin_record):
+            raise HTTPException(status_code=401, detail="Current administrator password is incorrect.")
+        admin_record["passwordHash"] = hash_password_pbkdf2(req.newPassword)
+        admin_record["saltHex"] = ""
+        admin_record["passwordChanged"] = True
+        admin_record["updatedAt"] = datetime.now().isoformat(timespec="seconds")
+        return True
+
+    await run_in_threadpool(mutate_state_atomic, _update_admin_pw)
+    return {"ok": True, "message": "Administrator password updated and persisted."}
+
+
+@app.post("/api/auth/logout")
+async def route_auth_logout(request: Request, response: Response):
+    clear_session_cookie(request, response)
+    full_state = await run_in_threadpool(_ensure_initial_state_sync)
+    return {"ok": True, "state": sanitize_state_for_session(full_state, None)}
+
+
+@app.get("/api/state")
+async def api_get_state(request: Request):
+    session = get_session_from_request(request)
+    full_state = await run_in_threadpool(_ensure_initial_state_sync)
+    return {
+        "state": sanitize_state_for_session(full_state, session),
+        "databaseEngine": get_active_db_engine(),
+    }
 
 
 @app.post("/api/state/sync")
 async def api_sync_state(request: Request):
+    session = require_authenticated_session(request)
     body = await request.json()
     state = body.get("state")
     if not isinstance(state, dict):
         raise HTTPException(status_code=400, detail="Invalid state payload")
-    save_state_to_db(state)
-    metrics = compute_database_storage_metrics()
+    _, _ = await run_in_threadpool(merge_scoped_state_db, state, session["role"], session["email"])
+    metrics = await run_in_threadpool(compute_database_storage_metrics)
     return {
         "ok": True,
         "storageUsedMb": metrics["storageUsedMb"],
@@ -578,15 +980,16 @@ async def route_upload_interview_video(
     duration_sec: int = 0,
     mime_type: str = "video/webm",
 ):
+    session = require_authenticated_session(request)
+    enforce_rate_limit(request, "upload_video", 12, 60)
     raw_bytes = await request.body()
     if not raw_bytes or len(raw_bytes) < 64:
         raise HTTPException(status_code=400, detail="Empty interview video payload")
-    state = load_state_from_db()
+    state = await run_in_threadpool(load_state_from_db)
     if isinstance(state, dict):
-        matched_app = next((a for a in (state.get("applications") or []) if a.get("id") == application_id), None)
-        if matched_app:
-            role_id = role_id or str(matched_app.get("roleId") or "")
-            candidate_email = candidate_email or str(matched_app.get("candidateEmail") or "")
+        matched_app = _assert_app_owner_or_admin(session, state, application_id)
+        role_id = role_id or str(matched_app.get("roleId") or "")
+        candidate_email = candidate_email or str(matched_app.get("candidateEmail") or "")
     safe_aid = re.sub(r"[^a-zA-Z0-9_-]", "_", application_id.strip())
     video_id = f"vid_{safe_aid}"
     meta = await run_in_threadpool(
@@ -600,18 +1003,33 @@ async def route_upload_interview_video(
         raw_bytes,
     )
     if isinstance(state, dict):
-        for a in state.get("applications") or []:
-            if a.get("id") == application_id:
-                a["videoRecording"] = meta
-                a["videoPurged"] = False
-                break
-        save_state_to_db(state)
-    metrics = compute_database_storage_metrics()
+        def _attach_video(s):
+            for a in s.get("applications") or []:
+                if a.get("id") == application_id:
+                    a["videoRecording"] = meta
+                    a["videoPurged"] = False
+                    break
+        await run_in_threadpool(mutate_state_atomic, _attach_video)
+    metrics = await run_in_threadpool(compute_database_storage_metrics)
     return {"ok": True, "video": meta, "storageMetrics": metrics}
 
 
 @app.get("/api/media/video/{video_id}")
 async def route_stream_interview_video(video_id: str, request: Request):
+    session = require_authenticated_session(request)
+    if session["role"] != "ADMIN":
+        state = await run_in_threadpool(load_state_from_db) or {}
+        owns_video = any(
+            isinstance(a, dict)
+            and (
+                (isinstance(a.get("videoRecording"), dict) and a["videoRecording"].get("videoId") == video_id)
+                or f"vid_{re.sub(r'[^a-zA-Z0-9_-]', '_', str(a.get('id') or '').strip())}" == video_id
+            )
+            and str(a.get("ownerEmail") or a.get("candidateEmail") or "").strip().lower() == session["email"]
+            for a in (state.get("applications") or [])
+        )
+        if not owns_video:
+            raise HTTPException(status_code=403, detail="Unauthorized video recording access.")
     res = await run_in_threadpool(get_interview_video_db, video_id)
     if not res:
         raise HTTPException(status_code=404, detail="Interview video recording not found in database")
@@ -644,12 +1062,12 @@ async def route_stream_interview_video(video_id: str, request: Request):
 
 
 @app.get("/api/media/videos")
-async def route_list_interview_videos():
-    _require_manual_mode()
-    metrics = compute_database_storage_metrics()
-    state = load_state_from_db() or {}
+async def route_list_interview_videos(request: Request):
+    _require_admin_access(request)
+    metrics = await run_in_threadpool(compute_database_storage_metrics)
+    state = await run_in_threadpool(load_state_from_db) or {}
     apps_by_id = {a.get("id"): a for a in (state.get("applications") or []) if a.get("id")}
-    roles_by_id = {r.get("id"): r for r in (state.get("roles") or []) if r.get("id")}
+    roles_by_id = (state.get("roles") or {}) if isinstance(state.get("roles"), dict) else {}
     for v in metrics["videos"]:
         app_obj = apps_by_id.get(v["applicationId"]) or {}
         role_obj = roles_by_id.get(v["roleId"]) or {}
@@ -662,18 +1080,18 @@ async def route_list_interview_videos():
 
 
 @app.post("/api/media/videos/delete")
-async def route_delete_interview_videos(req: DeleteVideosRequest):
-    _require_manual_mode()
+async def route_delete_interview_videos(req: DeleteVideosRequest, request: Request):
+    _require_admin_access(request)
     deleted = await run_in_threadpool(
         delete_interview_videos_db,
         req.videoIds if not req.purgeAll else None,
         None,
         req.purgeAll,
     )
-    state = load_state_from_db()
-    if isinstance(state, dict):
-        target_ids = set(req.videoIds or [])
-        for a in state.get("applications") or []:
+    target_ids = set(req.videoIds or [])
+
+    def _clear_refs(s):
+        for a in s.get("applications") or []:
             vr = a.get("videoRecording")
             if isinstance(vr, dict) and (req.purgeAll or vr.get("videoId") in target_ids):
                 a["videoRecording"] = None
@@ -681,14 +1099,16 @@ async def route_delete_interview_videos(req: DeleteVideosRequest):
             for ans in a.get("answers") or []:
                 if req.purgeAll and ans.get("audioDataUrl"):
                     ans["audioDataUrl"] = None
-        save_state_to_db(state)
-    metrics = compute_database_storage_metrics()
-    return {"ok": True, "deletedCount": deleted, "state": state, "storageMetrics": metrics}
+
+    state, _ = await run_in_threadpool(mutate_state_atomic, _clear_refs)
+    metrics = await run_in_threadpool(compute_database_storage_metrics)
+    session = get_session_from_request(request)
+    return {"ok": True, "deletedCount": deleted, "state": sanitize_state_for_session(state, session), "storageMetrics": metrics}
 
 
 @app.delete("/api/roles/{role_id}")
-async def route_delete_completed_role(role_id: str):
-    _require_manual_mode()
+async def route_delete_completed_role(role_id: str, request: Request):
+    _require_admin_access(request)
     res = await run_in_threadpool(delete_completed_role_from_db, role_id)
     if not res.get("ok"):
         raise HTTPException(status_code=res.get("status_code", 400), detail=res.get("error", "Cannot delete role"))
@@ -696,16 +1116,22 @@ async def route_delete_completed_role(role_id: str):
 
 
 @app.post("/api/candidate/delete-account")
-async def route_delete_candidate_account(req: DeleteCandidateAccountRequest):
-    res = await run_in_threadpool(delete_candidate_account_db, req.candidateEmail)
+async def route_delete_candidate_account(req: DeleteCandidateAccountRequest, request: Request, response: Response):
+    session = require_authenticated_session(request)
+    target_email = (req.candidateEmail or "").strip().lower()
+    if session["role"] != "ADMIN" and target_email != session["email"]:
+        raise HTTPException(status_code=403, detail="You may only delete your own candidate account.")
+    res = await run_in_threadpool(delete_candidate_account_db, target_email)
     if not res.get("ok"):
         raise HTTPException(status_code=400, detail=res.get("error", "Failed to delete candidate account"))
+    if session["role"] != "ADMIN" and target_email == session["email"]:
+        clear_session_cookie(request, response)
     return res
 
 
 @app.post("/api/admin/reset-portal")
-async def route_admin_reset_portal():
-    _require_manual_mode()
+async def route_admin_reset_portal(request: Request):
+    _require_admin_access(request)
     return await run_in_threadpool(reset_portal_state_db)
 
 
@@ -720,7 +1146,9 @@ def _find_app_and_role(state: Dict[str, Any], application_id: str) -> tuple[Dict
 
 
 @app.post("/api/automatic/process-application")
-async def route_automatic_process_application(req: AutomaticProcessApplicationRequest):
+async def route_automatic_process_application(req: AutomaticProcessApplicationRequest, request: Request):
+    session = require_authenticated_session(request)
+    enforce_rate_limit(request, "auto_process", 20, 60)
     if not cfg.is_automatic_mode():
         raise HTTPException(
             status_code=400,
@@ -731,6 +1159,7 @@ async def route_automatic_process_application(req: AutomaticProcessApplicationRe
     if not isinstance(state, dict):
         raise HTTPException(status_code=404, detail="Portal database is not initialized.")
 
+    _assert_app_owner_or_admin(session, state, req.applicationId)
     app_obj, role_obj = _find_app_and_role(state, req.applicationId)
     attempt_policy = str(role_obj.get("attemptPolicy") or "ONE_TIME").strip().upper()
     owner_key = str(app_obj.get("ownerEmail") or app_obj.get("candidateEmail") or "").strip().lower()
@@ -851,7 +1280,9 @@ async def route_automatic_process_application(req: AutomaticProcessApplicationRe
 
 
 @app.post("/api/automatic/finalize-interview")
-async def route_automatic_finalize_interview(req: AutomaticFinalizeInterviewRequest):
+async def route_automatic_finalize_interview(req: AutomaticFinalizeInterviewRequest, request: Request):
+    session = require_authenticated_session(request)
+    enforce_rate_limit(request, "auto_finalize", 20, 60)
     if not cfg.is_automatic_mode():
         raise HTTPException(
             status_code=400,
@@ -862,6 +1293,7 @@ async def route_automatic_finalize_interview(req: AutomaticFinalizeInterviewRequ
     if not isinstance(state, dict):
         raise HTTPException(status_code=404, detail="Portal database is not initialized.")
 
+    _assert_app_owner_or_admin(session, state, req.applicationId)
     app_obj, role_obj = _find_app_and_role(state, req.applicationId)
     is_flagged = bool(app_obj.get("flagged", False))
     total_score = int(round(float(app_obj.get("totalScore") or 0)))
@@ -918,51 +1350,67 @@ async def route_automatic_finalize_interview(req: AutomaticFinalizeInterviewRequ
 
 
 @app.post("/api/vision/verify-face")
-async def route_verify_face(req: VerifyFaceRequest):
-    return verify_live_camera_frame(req)
+async def route_verify_face(req: VerifyFaceRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "vision_face", 60, 60)
+    return await run_in_threadpool(verify_live_camera_frame, req)
 
 
 @app.post("/api/gemini/tts")
-async def route_gemini_tts(req: GeminiTtsRequest):
+async def route_gemini_tts(req: GeminiTtsRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "gemini_tts", 45, 60)
     if not (req.text or "").strip():
         raise HTTPException(status_code=400, detail="Empty text")
-    return generate_studio_tts(req)
+    return await run_in_threadpool(generate_studio_tts, req)
 
 
 @app.post("/api/gemini/transcribe-audio")
-async def route_transcribe_audio(req: TranscribeAudioRequest):
-    return transcribe_candidate_audio(req)
+async def route_transcribe_audio(req: TranscribeAudioRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "gemini_stt", 35, 60)
+    return await run_in_threadpool(transcribe_candidate_audio, req)
 
 
 @app.post("/api/gemini/analyze-resume-match")
-async def route_analyze_resume(req: AnalyzeResumeRequest):
-    return analyze_resume_and_skills_match(req)
+async def route_analyze_resume(req: AnalyzeResumeRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "gemini_match", 25, 60)
+    return await run_in_threadpool(analyze_resume_and_skills_match, req)
 
 
 @app.post("/api/gemini/start-interview")
-async def route_start_interview(req: StartInterviewRequest):
-    return start_dynamic_interview(req)
+async def route_start_interview(req: StartInterviewRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "gemini_start", 20, 60)
+    return await run_in_threadpool(start_dynamic_interview, req)
 
 
 @app.post("/api/gemini/next-turn")
-async def route_next_turn(req: InterviewTurnRequest):
-    return process_interview_turn_and_decide(req)
+async def route_next_turn(req: InterviewTurnRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "gemini_turn", 45, 60)
+    return await run_in_threadpool(process_interview_turn_and_decide, req)
 
 
 @app.post("/api/gemini/generate-questions")
-async def route_generate_questions(req: GenerateQuestionsRequest):
-    return generate_batch_questions(req)
+async def route_generate_questions(req: GenerateQuestionsRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "gemini_gen", 20, 60)
+    return await run_in_threadpool(generate_batch_questions, req)
 
 
 @app.post("/api/gemini/evaluate-attempt")
-async def route_evaluate_attempt(req: EvaluateAttemptRequest):
-    return evaluate_full_attempt(req)
+async def route_evaluate_attempt(req: EvaluateAttemptRequest, request: Request):
+    require_authenticated_session(request)
+    enforce_rate_limit(request, "gemini_eval", 20, 60)
+    return await run_in_threadpool(evaluate_full_attempt, req)
 
 
 @app.get("/api/admin/reports/summary")
-async def api_admin_reports_summary():
-    _require_manual_mode()
-    state = load_state_from_db() or {}
+async def api_admin_reports_summary(request: Request):
+    _require_admin_access(request)
+    state = await run_in_threadpool(load_state_from_db) or {}
     pass_cutoff = int(getattr(cfg, "PASS_SCORE_CUTOFF", 65) or 65)
     roles = state.get("roles", []) or []
     apps = state.get("applications", []) or []
@@ -1020,7 +1468,6 @@ def _render_white_welcome_verification_page(
     safe_email = html_lib.escape(candidate_email or "")
     safe_brand = html_lib.escape(brand_name or "Institute AI")
     safe_url = html_lib.escape(redirect_url or "/")
-    js_url = json.dumps(redirect_url or "/")
     safe_msg = html_lib.escape(message or "")
 
     if not ok:
@@ -1055,12 +1502,14 @@ def _render_white_welcome_verification_page(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="refresh" content="4;url={safe_url}" />
   <title>Welcome, {safe_name} | {safe_brand}</title>
   <style>
     *{{box-sizing:border-box;margin:0;padding:0}}
     body{{background:#ffffff;color:#0f172a;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}}
     .popup{{background:#ffffff;border:1px solid #e2e8f0;border-radius:24px;box-shadow:0 24px 70px rgba(15,23,42,0.11);max-width:480px;width:100%;padding:38px 32px;text-align:center;animation:popIn 0.35s cubic-bezier(0.22,1,0.36,1)}}
     @keyframes popIn{{from{{opacity:0;transform:translateY(14px) scale(0.97)}}to{{opacity:1;transform:translateY(0) scale(1)}}}}
+    @keyframes fillBar{{from{{width:0%}}to{{width:100%}}}}
     .check-circle{{width:64px;height:64px;border-radius:50%;margin:0 auto 18px;background:linear-gradient(135deg,#10b981,#059669);color:#ffffff;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;box-shadow:0 10px 24px rgba(16,185,129,0.28)}}
     .pill{{display:inline-block;background:#ecfdf5;color:#047857;border:1px solid #a7f3d0;padding:5px 14px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:12px}}
     h1{{font-size:25px;font-weight:800;letter-spacing:-0.02em;color:#0f172a;margin-bottom:8px}}
@@ -1069,7 +1518,7 @@ def _render_white_welcome_verification_page(
     .redirect-box{{background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;padding:14px 16px;margin-bottom:18px}}
     .redirect-label{{font-size:13px;font-weight:700;color:#1e293b;margin-bottom:9px}}
     .bar-track{{height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden}}
-    .bar-fill{{height:100%;width:0%;background:linear-gradient(90deg,#4f46e5,#10b981);transition:width 0.9s linear}}
+    .bar-fill{{height:100%;width:100%;background:linear-gradient(90deg,#4f46e5,#10b981);animation:fillBar 4s linear forwards}}
     .btn{{display:inline-block;background:#0f172a;color:#ffffff;padding:11px 22px;border-radius:12px;text-decoration:none;font-weight:700;font-size:13.5px}}
   </style>
 </head>
@@ -1083,31 +1532,11 @@ def _render_white_welcome_verification_page(
       Your email (<strong>{safe_email}</strong>) has passed verification cleanly. Your placement studio workspace, open roles, adaptive AI interviews, and official reports are now unlocked.
     </p>
     <div class="redirect-box">
-      <div class="redirect-label">Redirecting back to previous site in <span id="secNum">5</span>s...</div>
-      <div class="bar-track"><div id="barFill" class="bar-fill"></div></div>
+      <div class="redirect-label">Returning automatically to the portal in a few seconds...</div>
+      <div class="bar-track"><div class="bar-fill"></div></div>
     </div>
     <a class="btn" href="{safe_url}">Continue Now &rarr;</a>
   </div>
-  <script>
-    (function() {{
-      var targetUrl = {js_url};
-      var left = 5;
-      var numEl = document.getElementById("secNum");
-      var fillEl = document.getElementById("barFill");
-      if (fillEl) {{
-        setTimeout(function() {{ fillEl.style.width = "100%"; }}, 40);
-        fillEl.style.transition = "width 5s linear";
-      }}
-      var timer = setInterval(function() {{
-        left -= 1;
-        if (numEl && left >= 0) numEl.textContent = String(left);
-        if (left <= 0) {{
-          clearInterval(timer);
-          window.location.replace(targetUrl);
-        }}
-      }}, 1000);
-    }})();
-  </script>
 </body>
 </html>"""
 
@@ -1115,6 +1544,7 @@ def _render_white_welcome_verification_page(
 @app.post("/api/auth/send-verification")
 async def route_send_email_verification(req: EmailVerificationRequest, request: Request):
     clean_email = (req.candidateEmail or "").strip().lower()
+    enforce_rate_limit(request, "send_verification", 6, 300, clean_email)
     if not clean_email or "@" not in clean_email:
         raise HTTPException(status_code=400, detail="Enter a valid candidate email address.")
 
@@ -1149,7 +1579,9 @@ async def route_send_email_verification(req: EmailVerificationRequest, request: 
             cands[clean_email] = existing
         save_state_to_db(state)
 
-    base_origin = (req.portalBaseUrl or str(request.base_url)).strip().rstrip("/")
+    base_origin = _sanitize_redirect_url(req.portalBaseUrl or "", str(request.base_url)).strip().rstrip("/")
+    if not base_origin.startswith("http"):
+        base_origin = str(request.base_url).strip().rstrip("/")
     verify_url = (
         f"{base_origin}/verify-email?token={quote(token)}"
         f"&email={quote(clean_email)}"
@@ -1199,7 +1631,7 @@ async def route_verify_email_page(
     return_url: str = "",
 ):
     clean_email = (email or "").strip().lower()
-    base_dest = (return_url or str(request.base_url)).strip() or cfg.PORTAL_PUBLIC_URL
+    base_dest = _sanitize_redirect_url(return_url or "", str(request.base_url)).strip() or "/"
     sep = "&" if "?" in base_dest else "?"
 
     with _auth_verify_lock:
@@ -1256,7 +1688,9 @@ async def route_verify_email_page(
         brand_name=cfg.EMAIL_BRAND_NAME,
         redirect_url=final_redirect,
     )
-    return HTMLResponse(content=html_out)
+    resp = HTMLResponse(content=html_out)
+    set_session_cookie(request, resp, "CANDIDATE", clean_email)
+    return resp
 
 
 @app.get("/")
