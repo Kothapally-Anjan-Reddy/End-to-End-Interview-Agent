@@ -148,7 +148,7 @@ app.add_middleware(
 _CSP_POLICY = (
     "default-src 'self'; "
     "script-src 'self' https://accounts.google.com; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; "
     "font-src 'self' https://fonts.gstatic.com data:; "
     "img-src 'self' data: blob: https:; "
     "media-src 'self' blob: data:; "
@@ -1549,19 +1549,12 @@ async def route_send_email_verification(req: EmailVerificationRequest, request: 
         raise HTTPException(status_code=400, detail="Enter a valid candidate email address.")
 
     clean_name = (req.candidateName or "").strip() or clean_email.split("@")[0]
-    with _auth_verify_lock:
-        state = load_state_from_db() or {}
+
+    def _issue_verification_token(state: Dict[str, Any]):
         cands = state.setdefault("candidates", {})
         existing = cands.get(clean_email) or {}
         if existing.get("emailVerified") is True:
-            return {
-                "ok": True,
-                "email": clean_email,
-                "emailVerified": True,
-                "delivered": True,
-                "status": "ALREADY_VERIFIED",
-                "message": "Account email is already verified.",
-            }
+            return {"already_verified": True, "token": ""}
         token = existing.get("verificationToken") or secrets.token_urlsafe(32)
         if not existing:
             cands[clean_email] = {
@@ -1577,7 +1570,19 @@ async def route_send_email_verification(req: EmailVerificationRequest, request: 
             existing["verificationToken"] = token
             existing["verificationSentAtIso"] = datetime.now().isoformat(timespec="seconds")
             cands[clean_email] = existing
-        save_state_to_db(state)
+        return {"already_verified": False, "token": token}
+
+    _, token_info = await run_in_threadpool(mutate_state_atomic, _issue_verification_token)
+    if token_info["already_verified"]:
+        return {
+            "ok": True,
+            "email": clean_email,
+            "emailVerified": True,
+            "delivered": True,
+            "status": "ALREADY_VERIFIED",
+            "message": "Account email is already verified.",
+        }
+    token = token_info["token"]
 
     base_origin = _sanitize_redirect_url(req.portalBaseUrl or "", str(request.base_url)).strip().rstrip("/")
     if not base_origin.startswith("http"):
@@ -1610,7 +1615,7 @@ async def route_send_email_verification(req: EmailVerificationRequest, request: 
 @app.get("/api/auth/verification-status")
 async def route_check_email_verification_status(email: str):
     clean_email = (email or "").strip().lower()
-    state = load_state_from_db() or {}
+    state = await run_in_threadpool(load_state_from_db) or {}
     cand = (state.get("candidates") or {}).get(clean_email)
     if not cand:
         return {"ok": True, "email": clean_email, "exists": False, "emailVerified": False}
@@ -1634,48 +1639,55 @@ async def route_verify_email_page(
     base_dest = _sanitize_redirect_url(return_url or "", str(request.base_url)).strip() or "/"
     sep = "&" if "?" in base_dest else "?"
 
-    with _auth_verify_lock:
-        state = load_state_from_db() or {}
+    def _confirm_verification(state: Dict[str, Any]):
         cands = state.get("candidates") or {}
         cand = cands.get(clean_email)
         if not cand or not token:
-            html_out = _render_white_welcome_verification_page(
-                ok=False,
-                candidate_name="Candidate",
-                candidate_email=clean_email,
-                brand_name=cfg.EMAIL_BRAND_NAME,
-                redirect_url=base_dest,
-                message="Invalid or expired verification link.",
-            )
-            return HTMLResponse(content=html_out, status_code=400)
-
+            return {"status": "missing"}
         saved_tok = cand.get("verificationToken")
         used_tok = cand.get("verifiedTokenUsed")
         already_ok = cand.get("emailVerified") is True and used_tok == token
         if not already_ok and saved_tok != token:
-            html_out = _render_white_welcome_verification_page(
-                ok=False,
-                candidate_name=cand.get("fullName") or "Candidate",
-                candidate_email=clean_email,
-                brand_name=cfg.EMAIL_BRAND_NAME,
-                redirect_url=base_dest,
-                message="Verification token did not match or a newer link was issued.",
-            )
-            return HTMLResponse(content=html_out, status_code=400)
-
+            return {"status": "mismatch", "name": cand.get("fullName") or "Candidate"}
         cand["emailVerified"] = True
         cand["verifiedAtIso"] = datetime.now().isoformat(timespec="seconds")
         cand["verifiedTokenUsed"] = token
         cand.pop("verificationToken", None)
         cands[clean_email] = cand
-        save_state_to_db(state)
+        return {
+            "status": "ok",
+            "already_ok": already_ok,
+            "name": cand.get("fullName") or clean_email.split("@")[0],
+        }
 
-    if not already_ok:
+    _, vres = await run_in_threadpool(mutate_state_atomic, _confirm_verification)
+    if vres["status"] == "missing":
+        html_out = _render_white_welcome_verification_page(
+            ok=False,
+            candidate_name="Candidate",
+            candidate_email=clean_email,
+            brand_name=cfg.EMAIL_BRAND_NAME,
+            redirect_url=base_dest,
+            message="Invalid or expired verification link.",
+        )
+        return HTMLResponse(content=html_out, status_code=400)
+    if vres["status"] == "mismatch":
+        html_out = _render_white_welcome_verification_page(
+            ok=False,
+            candidate_name=vres["name"],
+            candidate_email=clean_email,
+            brand_name=cfg.EMAIL_BRAND_NAME,
+            redirect_url=base_dest,
+            message="Verification token did not match or a newer link was issued.",
+        )
+        return HTMLResponse(content=html_out, status_code=400)
+
+    if not vres["already_ok"]:
         send_email_background(
             "WELCOME_REGISTRATION",
             {
                 "candidateEmail": clean_email,
-                "candidateName": cand.get("fullName") or clean_email.split("@")[0],
+                "candidateName": vres["name"],
                 "roleTitle": "Welcome Member",
             },
         )
@@ -1683,7 +1695,7 @@ async def route_verify_email_page(
     final_redirect = f"{base_dest}{sep}verified=1&verified_email={quote(clean_email)}"
     html_out = _render_white_welcome_verification_page(
         ok=True,
-        candidate_name=cand.get("fullName") or clean_email.split("@")[0],
+        candidate_name=vres["name"],
         candidate_email=clean_email,
         brand_name=cfg.EMAIL_BRAND_NAME,
         redirect_url=final_redirect,

@@ -1372,7 +1372,6 @@ input[type="number"] {
 }
 
 .studio-container,
-.auth-hero-shell,
 .workspace-content-pad {
   overflow-x: clip;
 }

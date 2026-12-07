@@ -178,6 +178,28 @@ function stopPasswordPrivacyAnimation() {
   }
 }
 
+function resetAuthScrollAndFocusIsolation() {
+  ["authLeftPanel", "authRightPanel", "authPanelsViewport"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollLeft = 0;
+      el.scrollTop = 0;
+    }
+  });
+  const isFormOpen = Boolean(document.getElementById("authSplitStage")?.classList.contains("is-form-open"));
+  ["authLeftTrack", "authRightTrack"].forEach((trackId) => {
+    const track = document.getElementById(trackId);
+    if (!track || track.children.length < 2) return;
+    track.children[0].inert = isFormOpen;
+    track.children[1].inert = !isFormOpen;
+  });
+  const candPanel = document.getElementById("candidateAuthPanel");
+  const admPanel = document.getElementById("adminAuthPanel");
+  const isAdmin = currentAuthRole === "admin";
+  if (candPanel) candPanel.inert = !isFormOpen || isAdmin;
+  if (admPanel) admPanel.inert = !isFormOpen || !isAdmin;
+}
+
 export function setAuthRoleSlide(role) {
   const autoMode = isAutomaticMode();
   currentAuthRole = !autoMode && role === "admin" ? "admin" : "candidate";
@@ -207,6 +229,7 @@ export function setAuthRoleSlide(role) {
 
   focusedWatchField = null;
   stopPasswordPrivacyAnimation();
+  resetAuthScrollAndFocusIsolation();
 }
 
 export function openAuthFormMode(role = "candidate") {
@@ -220,6 +243,7 @@ export function closeAuthFormMode() {
   if (splitStage) splitStage.classList.remove("is-form-open");
   focusedWatchField = null;
   stopPasswordPrivacyAnimation();
+  resetAuthScrollAndFocusIsolation();
 }
 
 export function renderAuthPortalView() {
@@ -255,6 +279,7 @@ export function renderAuthPortalView() {
     if (newLoginChooser) newLoginChooser.style.display = "flex";
     if (backSavedBtn) backSavedBtn.style.display = "none";
     if (savedList) savedList.innerHTML = "";
+    resetAuthScrollAndFocusIsolation();
     return;
   }
 
@@ -316,12 +341,12 @@ export function renderAuthPortalView() {
           openAuthFormMode("admin");
           const admInp = document.getElementById("adminEmailInput");
           if (admInp) admInp.value = email || adminEmail;
-          document.getElementById("adminPasswordInput")?.focus();
+          document.getElementById("adminPasswordInput")?.focus({ preventScroll: true });
           showToast("Enter administrator password to sign back in.");
         } else {
           openAuthFormMode("candidate");
           switchCandidateAuthMode("login", email);
-          document.getElementById("candLoginPasswordInput")?.focus();
+          document.getElementById("candLoginPasswordInput")?.focus({ preventScroll: true });
           showToast("Enter your password to sign back in.");
         }
       });
@@ -338,6 +363,7 @@ export function renderAuthPortalView() {
       });
     });
   }
+  resetAuthScrollAndFocusIsolation();
 }
 
 async function finishAdminSessionLogin(rawEmail, fromSavedDevice = false) {
@@ -510,7 +536,12 @@ async function finishCandidateSessionLogin(rawEmail) {
   pendingVerificationName = "";
   const cleanEmail = String(rawEmail || "").trim().toLowerCase();
   const cand = appState.portalState?.candidates?.[cleanEmail];
-  if (!cand) return;
+  if (!cand) {
+    openAuthFormMode("candidate");
+    switchCandidateAuthMode("login", cleanEmail);
+    showToast("Email verified! Sign in with your password to continue.");
+    return;
+  }
 
   const rememberCheckbox = document.getElementById("candRememberMeCheckbox");
   const shouldRemember = rememberCheckbox ? rememberCheckbox.checked : appState.rememberMeOnDevice !== false;
@@ -669,12 +700,13 @@ function switchCandidateAuthMode(mode, prefillName = "") {
   if (sub) {
     sub.textContent = isSignup
       ? "Enter your full name, email, and password, or continue with Google."
-      : "Sign in with your full name and password, or continue with Google.";
+      : "Sign in with your email and password, or continue with Google.";
   }
   if (prefillName && !isSignup) {
     const nameInp = document.getElementById("candLoginNameInput");
     if (nameInp) nameInp.value = prefillName;
   }
+  resetAuthScrollAndFocusIsolation();
 }
 
 let gisInitialized = false;

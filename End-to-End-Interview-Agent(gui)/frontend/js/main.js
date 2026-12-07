@@ -63,7 +63,7 @@ import {
 } from "./utils.js";
 import { maybeOfferGuidedTour, wireGuidedTourEvents } from "./tour.js";
 
-const PARTIAL_VERSION = "20261207_01";
+const PARTIAL_VERSION = "20261207_02";
 
 let cachedAdminMod = null;
 let pendingAdminModPromise = null;
