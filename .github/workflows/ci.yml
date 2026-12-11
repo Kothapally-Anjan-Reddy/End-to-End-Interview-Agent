@@ -1,0 +1,73 @@
+name: Portal CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Validate Python compilation and frontend ES modules
+        run: |
+          python -m py_compile server.py models/schemas.py src/config.py src/security.py src/database.py src/vision_proctor.py
+          for f in frontend/js/*.js; do
+            node --input-type=module --check < "$f"
+          done
+
+      - name: Smoke test FastAPI security, sessions, and SQLite fallback
+        run: |
+          python - <<'PY'
+          import tempfile
+          from pathlib import Path
+          from unittest.mock import patch
+          from fastapi.testclient import TestClient
+
+          with tempfile.TemporaryDirectory() as tmp:
+              import src.config as cfg
+              import src.database as db
+              with (
+                  patch.object(cfg, "PORTAL_OPERATION_MODE", "automatic"),
+                  patch.object(db, "BASE_DIR", Path(tmp)),
+                  patch.object(db, "DATABASE_URL", ""),
+                  patch.object(db, "pg_pool", None),
+                  patch.object(db, "sqlite_conn", None),
+              ):
+                  try:
+                      import server
+                      client = TestClient(server.app)
+                      assert client.get("/api/health").status_code == 200
+                      cfg_res = client.get("/api/config")
+                      assert cfg_res.status_code == 200
+                      assert cfg_res.headers.get("x-content-type-options") == "nosniff"
+                      st_res = client.get("/api/state").json()["state"]
+                      assert len(st_res["roles"]) == 10
+                      assert st_res["candidates"] == {}
+                      assert client.post("/api/admin/reset-portal").status_code == 403
+                      print("CI_PORTAL_SMOKE_OK")
+                  finally:
+                      if db.sqlite_conn is not None:
+                          db.sqlite_conn.close()
+                          db.sqlite_conn = None
+          PY

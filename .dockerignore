@@ -1,0 +1,22 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.vscode
+.pytest_cache
+__pycache__
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+node_modules
+cli version
+docs
+api_logs
+email_logs
+email_outbox
+identity_logs
+interview_traces
+media_recordings
+schedule_logs

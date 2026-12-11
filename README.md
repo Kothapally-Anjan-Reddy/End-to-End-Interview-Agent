@@ -62,8 +62,9 @@ Open **`http://localhost:3000`** in Chrome or Microsoft Edge.
 
 ## Deployment & Proctoring Notes
 
-- **Cloud Hosting:** Deploy `server.py`, `models/`, `src/`, `frontend/`, `schema.sql`, and `requirements.txt` on Render/Railway/Koyeb with `PORTAL_OPERATION_MODE=automatic`, your Neon `DATABASE_URL`, `GEMINI_API_KEY`, and `PORTAL_PUBLIC_URL` set in environment variables.
-- **Security & Fair Proctoring:** Protected by signed `HttpOnly` cookies, sliding-window rate limits (`HTTP 429`), strict CSP headers, soft alignment recovery during live exams, a continuous `1:00` absence/obstruction/multi-face/phone timer, and a `5`-strike fullscreen/tab-switch lockout.
+- **Single-Origin Cloud Hosting (`render.yaml` / `Dockerfile`):** Deploy directly from this repository on **Render Blueprint** (`render.yaml`, Singapore region collocated with Neon `ap-southeast-1`) or any Docker host (`Dockerfile` for Render, Railway, Koyeb, or Hugging Face Spaces). Add `DATABASE_URL`, `GEMINI_API_KEY`, `PORTAL_SESSION_SECRET`, `PORTAL_PUBLIC_URL`, and optional email / `GOOGLE_CLIENT_ID` environment variables.
+- **Custom Domain (`*.is-a.dev`) & CI:** Map your `is-a.dev` `CNAME` directly to your Render hostname (e.g. `<app>.onrender.com`), verify SSL in Render **Custom Domains**, and authorize `https://<your-domain>` in Google Cloud Console if using Google Sign-In. Every push to `main` is verified automatically via [`.github/workflows/ci.yml`](./.github/workflows/ci.yml).
+- **Security & Fair Proctoring:** Protected by signed `HttpOnly` cookies, GZip compression, HSTS on HTTPS, sliding-window rate limits (`HTTP 429`), strict CSP headers, soft alignment recovery during live exams, a continuous `1:00` absence/obstruction/multi-face/phone timer, and a `5`-strike fullscreen/tab-switch lockout.
 
 ---
 

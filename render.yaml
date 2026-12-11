@@ -1,0 +1,44 @@
+services:
+  - type: web
+    name: institute-ai-interview-portal
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORTAL_OPERATION_MODE
+        value: automatic
+      - key: AUTO_RESUME_MIN_FIT
+        value: "40"
+      - key: PASS_SCORE_CUTOFF
+        value: "65"
+      - key: GEMINI_MODEL_NAME
+        value: gemini-2.5-flash
+      - key: MAX_STORAGE_MB
+        value: "1024"
+      - key: STORAGE_WARN_THRESHOLD_PCT
+        value: "80"
+      - key: UVICORN_RELOAD
+        value: "false"
+      - key: EMAIL_PROVIDER
+        value: auto
+      - key: FACE_MATCH_GATE_MIN_PCT
+        value: "50.0"
+      - key: FACE_MATCH_EXAM_MIN_PCT
+        value: "40.0"
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PORTAL_SESSION_SECRET
+        sync: false
+      - key: PORTAL_PUBLIC_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: SMTP_SENDER_EMAIL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false

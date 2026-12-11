@@ -23,6 +23,7 @@ import urllib.request
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
@@ -135,6 +136,7 @@ if getattr(cfg, "PORTAL_PUBLIC_URL", ""):
         _CORS_ORIGINS.append(_pub)
 
 app = FastAPI(title="Institute AI Interview & Placement Portal (Modular v8)", lifespan=_portal_lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=600)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_CORS_ORIGINS,
@@ -172,6 +174,9 @@ async def add_no_cache_headers_for_frontend(request: Request, call_next):
         "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()",
     )
     response.headers.setdefault("Content-Security-Policy", _CSP_POLICY)
+    xf_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    if xf_proto == "https" or request.url.scheme == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if (
         path == "/"
         or path.startswith("/js/")
@@ -1732,6 +1737,8 @@ if __name__ == "__main__":
         "port": PORT,
         "reload": cfg.UVICORN_RELOAD,
         "timeout_graceful_shutdown": 1,
+        "proxy_headers": True,
+        "forwarded_allow_ips": "*",
     }
     if cfg.UVICORN_RELOAD:
         run_kwargs["reload_includes"] = ["*.py", "frontend/**/*.html", "frontend/**/*.js", "frontend/**/*.css", ".env"]
