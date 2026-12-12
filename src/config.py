@@ -82,7 +82,7 @@ GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-3.5-flash-lite").stri
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@institute.edu.in").strip()
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@interview-agent.dev").strip()
 ADMIN_INITIAL_PASSWORD = os.getenv("ADMIN_INITIAL_PASSWORD", "Admin@2026").strip()
 
 MAX_STORAGE_MB = int(os.getenv("MAX_STORAGE_MB", "1024"))
@@ -138,7 +138,7 @@ SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").strip()
 SMTP_SENDER_EMAIL = os.getenv("SMTP_SENDER_EMAIL", "").strip()
 GMAIL_SENDER_EMAIL = os.getenv("GMAIL_SENDER_EMAIL", "").strip()
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD", "").strip()
-EMAIL_BRAND_NAME = os.getenv("EMAIL_BRAND_NAME", "IIIT Dharwad Hiring Team").strip() or "IIIT Dharwad Hiring Team"
+EMAIL_BRAND_NAME = os.getenv("EMAIL_BRAND_NAME", "End-to-End Interview Agent").strip() or "End-to-End Interview Agent"
 PORTAL_PUBLIC_URL = os.getenv("PORTAL_PUBLIC_URL", f"http://localhost:{PORT}").strip()
 
 

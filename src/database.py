@@ -406,7 +406,7 @@ def init_database():
             _close_pg_pool()
             print(f"[DB] PostgreSQL connection notice ({e}). Using local SQLite database file.")
 
-    db_file = BASE_DIR / "institute_ai_interview.db"
+    db_file = BASE_DIR / "end_to_end_interview_agent.db"
     sqlite_conn = sqlite3.connect(str(db_file), check_same_thread=False)
     sqlite_conn.execute(
         """
@@ -946,7 +946,7 @@ def build_clean_bootstrap_state(seed_roles: Optional[bool] = None) -> Dict[str, 
     import hashlib
     salt = "a9f402c1e8b3719045d2c8f110293847"
     admin_pw = cfg.ADMIN_INITIAL_PASSWORD or "Admin@2026"
-    admin_email = (cfg.ADMIN_EMAIL or "admin@institute.edu.in").strip().lower()
+    admin_email = (cfg.ADMIN_EMAIL or "admin@interview-agent.dev").strip().lower()
     admin_hash = hashlib.pbkdf2_hmac("sha256", admin_pw.encode("utf-8"), salt.encode("utf-8"), 10000).hex()
     should_seed = cfg.is_automatic_mode() if seed_roles is None else bool(seed_roles)
     return {

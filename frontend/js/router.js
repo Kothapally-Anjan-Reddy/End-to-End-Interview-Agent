@@ -315,7 +315,7 @@ function renderHeaderProfileCluster(roleType, cand = null) {
 
   const isCand = roleType === "CANDIDATE" && cand;
   const fullName = isCand ? (cand.fullName || "").trim() || cand.email.split("@")[0] : "Administrator";
-  const email = isCand ? (cand.profileEmail || cand.email || "") : (appState.portalState?.admin?.email || "admin@institute.edu.in");
+  const email = isCand ? (cand.profileEmail || cand.email || "") : (appState.portalState?.admin?.email || "admin@interview-agent.dev");
   const initials = isCand ? computeNameInitials(fullName, email) : "AD";
   const photoUrl = isCand ? resolveCandidateAvatarPhotoUrl(cand) : "";
 

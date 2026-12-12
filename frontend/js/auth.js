@@ -22,7 +22,7 @@ import {
 
 const CAROUSEL_SLIDES = [
   {
-    kicker: "Highlight 1 of 6 • Institute AI",
+    kicker: "Highlight 1 of 6 • End-to-End Interview Agent",
     title: "Biometric Identity & Fair Proctoring",
     desc: "Instant webcam identity verification keeps every assessment fair without interrupting your focus."
   },

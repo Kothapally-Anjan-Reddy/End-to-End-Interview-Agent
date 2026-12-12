@@ -2,9 +2,9 @@
    Frontend Constants, API Endpoint Resolver, Voice Personas & Proctor Maps
    ========================================================================== */
 
-export const STORAGE_KEY_V7 = "INSTITUTE_AI_PORTAL_STATE_V8_CLEAN";
-export const AUTH_SESSION_KEY = "INSTITUTE_AI_PORTAL_SESSION_V8";
-export const DEVICE_ACCOUNTS_KEY = "INSTITUTE_AI_DEVICE_LOCAL_ACCOUNTS_V8";
+export const STORAGE_KEY_V7 = "END_TO_END_INTERVIEW_AGENT_STATE_V8";
+export const AUTH_SESSION_KEY = "END_TO_END_INTERVIEW_AGENT_SESSION_V8";
+export const DEVICE_ACCOUNTS_KEY = "END_TO_END_INTERVIEW_AGENT_ACCOUNTS_V8";
 export const THEME_STORAGE_KEY = "PORTAL_THEME_V8";
 
 export const QUESTION_ANSWER_DURATION_SECONDS = 105; // 01:45 turn timer per question

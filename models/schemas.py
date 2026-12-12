@@ -1,5 +1,5 @@
 """
-Pydantic Request/Response Schemas for Institute AI Interview Portal.
+Pydantic Request/Response Schemas for End-to-End Interview Agent.
 """
 
 from typing import Any, Dict, List, Optional

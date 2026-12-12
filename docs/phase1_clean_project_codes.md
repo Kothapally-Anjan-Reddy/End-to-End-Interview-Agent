@@ -1,4 +1,4 @@
-# INSTITUTE AI INTERVIEW & PLACEMENT PORTAL (v7 — GEMINI AI + POSTGRESQL + VS CODE READY)
+# END-TO-END INTERVIEW AGENT (v7 — GEMINI AI + POSTGRESQL + VS CODE READY)
 
 Unzip `Phase1_AI_Interview_Agent.zip` directly into VS Code or give this file to your local Flash agent.
 
@@ -25,7 +25,7 @@ ai-interview-agent-phase1/
 
 ```dotenv
 # ==============================================================================
-# INSTITUTE AI INTERVIEW PLATFORM — UNIFIED ENVIRONMENT CONFIGURATION (.env)
+# END-TO-END INTERVIEW AGENT — UNIFIED ENVIRONMENT CONFIGURATION (.env)
 # Place your Gemini API Key, Gemini Model Name, and Local PostgreSQL URL here.
 # ==============================================================================
 
@@ -35,13 +35,13 @@ GEMINI_MODEL_NAME=gemini-2.5-flash
 
 # 2. Local PostgreSQL Database Connection (Automatically creates tables on startup)
 # Format: postgresql://USERNAME:PASSWORD@HOST:PORT/DATABASE_NAME
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/institute_ai_interview
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/end_to_end_interview_agent
 
 # 3. Google OAuth 2.0 Client ID (Optional: for live Google Identity Services popup)
 GOOGLE_CLIENT_ID=
 
 # 4. Initial Administrator Bootstrap Credentials (After first password change, DB hash is used)
-ADMIN_EMAIL=admin@institute.edu.in
+ADMIN_EMAIL=admin@interview-agent.dev
 ADMIN_INITIAL_PASSWORD=Admin@2026
 
 # 5. Storage Budget & Server Port (1024 MB = 1 GB Cap; 10 users x 2 tests uses < 15 MB)
@@ -54,10 +54,10 @@ PORT=3000
 
 ```sql
 -- =============================================================================
--- PostgreSQL Schema for Institute AI Interview & Placement Platform (v7)
+-- PostgreSQL Schema for End-to-End Interview Agent Platform (v7)
 -- Designed for < 1 GB storage efficiency (160x160 compressed photos & Opus audio)
--- Run: psql -U postgres -c "CREATE DATABASE institute_ai_interview;"
---      psql -U postgres -d institute_ai_interview -f schema.sql
+-- Run: psql -U postgres -c "CREATE DATABASE end_to_end_interview_agent;"
+--      psql -U postgres -d end_to_end_interview_agent -f schema.sql
 -- (Note: server.py also creates these tables automatically on startup!)
 -- =============================================================================
 
@@ -178,15 +178,15 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL_NAME = os.getenv("GEMINI_MODEL_NAME", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5432/institute_ai_interview"
+    "postgresql://postgres:postgres@localhost:5432/end_to_end_interview_agent"
 ).strip()
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
-ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@institute.edu.in").strip()
+ADMIN_EMAIL = os.getenv("ADMIN_EMAIL", "admin@interview-agent.dev").strip()
 ADMIN_INITIAL_PASSWORD = os.getenv("ADMIN_INITIAL_PASSWORD", "Admin@2026").strip()
 MAX_STORAGE_MB = int(os.getenv("MAX_STORAGE_MB", "1024"))
 PORT = int(os.getenv("PORT", "3000"))
 
-app = FastAPI(title="Institute AI Interview & Placement Portal API (v7)")
+app = FastAPI(title="End-to-End Interview Agent API (v7)")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -228,7 +228,7 @@ def init_database():
         except Exception as e:
             print(f"[DB] PostgreSQL connection notice ({e}). Using local SQLite database file.")
 
-    db_file = BASE_DIR / "institute_ai_interview.db"
+    db_file = BASE_DIR / "end_to_end_interview_agent.db"
     sqlite_conn = sqlite3.connect(str(db_file), check_same_thread=False)
     sqlite_conn.execute(
         """
@@ -555,7 +555,7 @@ psycopg2-binary>=2.9.9
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Institute AI Interview &amp; Placement Portal</title>
+    <title>End-to-End Interview Agent</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -565,7 +565,7 @@ psycopg2-binary>=2.9.9
         <div class="brand-cluster" id="brandHomeTrigger">
           <div class="brand-logo">AI</div>
           <div>
-            <h1 class="brand-title">Institute AI Placement Portal</h1>
+            <h1 class="brand-title">End-to-End Interview Agent</h1>
             <p class="brand-subtitle" id="headerRouteBreadcrumb">Sign In</p>
           </div>
         </div>
@@ -677,8 +677,8 @@ psycopg2-binary>=2.9.9
                   type="email"
                   id="adminEmailInput"
                   class="lc-input"
-                  placeholder="admin@institute.edu.in"
-                  value="admin@institute.edu.in"
+                  placeholder="admin@interview-agent.dev"
+                  value="admin@interview-agent.dev"
                   required
                 />
 
@@ -698,7 +698,7 @@ psycopg2-binary>=2.9.9
               </form>
 
               <div id="adminBootstrapHintBox" class="admin-cred-hint">
-                <div><strong>Bootstrap Email:</strong> <code>admin@institute.edu.in</code></div>
+                <div><strong>Bootstrap Email:</strong> <code>admin@interview-agent.dev</code></div>
                 <div><strong>Initial Password:</strong> <code>Admin@2026</code> (After you set a new password in Settings, only your new password will work)</div>
               </div>
             </div>
@@ -736,7 +736,7 @@ psycopg2-binary>=2.9.9
               </div>
               <h2 class="chooser-heading">Choose an account</h2>
               <p class="chooser-sub">
-                to continue to <span class="chooser-app-link">Institute AI Placement Portal</span>
+                to continue to <span class="chooser-app-link">End-to-End Interview Agent</span>
               </p>
             </div>
 
@@ -881,7 +881,7 @@ psycopg2-binary>=2.9.9
               </div>
               <div class="form-group">
                 <label for="appCollege">College / University *</label>
-                <input type="text" id="appCollege" placeholder="IIIT Dharwad" required />
+                <input type="text" id="appCollege" placeholder="University of Technology" required />
               </div>
               <div class="form-group">
                 <label for="appBranch">Degree &amp; Branch *</label>
@@ -1350,7 +1350,7 @@ psycopg2-binary>=2.9.9
             </div>
             <div class="form-group">
               <label for="profCollege">College / University</label>
-              <input type="text" id="profCollege" placeholder="IIIT Dharwad" />
+              <input type="text" id="profCollege" placeholder="University of Technology" />
             </div>
             <div class="form-group">
               <label for="profBranch">Degree &amp; Branch</label>
@@ -3568,7 +3568,7 @@ body {
 
 ```javascript
 /* ==========================================================================
-   Institute AI Interview & Placement Portal (v7)
+   End-to-End Interview Agent (v7)
    - Fresh Clean Start (NO pre-seeded fake candidate logins; only Google OAuth
      accounts saved to PostgreSQL / persistent DB appear)
    - Strict Cross-Candidate Security Isolation (Candidate A cannot view or
@@ -3582,7 +3582,7 @@ body {
    - Ultra-efficient storage (< 1 GB budget tracker; 160x160 compressed photos)
    ========================================================================== */
 
-const STORAGE_KEY_V7 = "INSTITUTE_AI_PORTAL_STATE_V7_CLEAN";
+const STORAGE_KEY_V7 = "END_TO_END_INTERVIEW_AGENT_STATE_V7";
 const QUESTION_ANSWER_DURATION_SECONDS = 105; // 01:45 pure answer timer
 const CONTINUOUS_VIOLATION_LIMIT_SECONDS = 120; // 02:00 continuous face violation limit
 const MAX_TAB_SWITCH_STRIKES = 3;
@@ -3841,7 +3841,7 @@ let serverConfig = {
   geminiModelName: "gemini-2.5-flash",
   geminiKeyConfigured: false,
   databaseEngine: "postgresql_ready",
-  databaseUrlMasked: "localhost:5432/institute_ai_interview",
+  databaseUrlMasked: "localhost:5432/end_to_end_interview_agent",
   storageUsedMb: 0.04,
   maxStorageMb: 1024
 };
@@ -3938,7 +3938,7 @@ async function initPortalDatabase() {
 
     portalState = {
       admin: {
-        email: "admin@institute.edu.in",
+        email: "admin@interview-agent.dev",
         saltHex: adminSalt,
         passwordHash: adminHash,
         passwordChanged: false,

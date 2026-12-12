@@ -1,4 +1,4 @@
-# Institute AI — End-to-End Interview & Placement Portal
+# End-to-End Interview Agent
 
 A full-stack, proctored **AI Placement & Adaptive Technical Interview Platform** powered by **FastAPI**, **Google Gemini AI**, **MediaPipe Computer Vision**, **Neon PostgreSQL / SQLite**, and modular **Vanilla ES Modules** (zero frontend build step required).
 
@@ -10,7 +10,7 @@ A full-stack, proctored **AI Placement & Adaptive Technical Interview Platform**
 | :--- | :--- | :--- |
 | **Primary Cloud DB** | **Neon PostgreSQL** (`DATABASE_URL` in `.env`, SSL enforced, `ThreadedConnectionPool`) | Canonical JSON snapshot in `portal_kv_store` + normalized relational tables (`candidates`, `roles`, `applications`, `admin_accounts`) defined in [`schema.sql`](./schema.sql). |
 | **Video Recordings** | `interview_videos` table (PostgreSQL `BYTEA` / SQLite `BLOB`) | Stores recorded interview WebM streams (`MAX_STORAGE_MB=1024` default cap). |
-| **Offline Fallback DB** | [`institute_ai_interview.db`](./institute_ai_interview.db) (project root) | Automatically used when `DATABASE_URL` is blank or PostgreSQL is unreachable. |
+| **Offline Fallback DB** | [`end_to_end_interview_agent.db`](./end_to_end_interview_agent.db) (project root) | Automatically used when `DATABASE_URL` is blank or PostgreSQL is unreachable. |
 | **Runtime Artifacts** | `email_logs/`, `identity_logs/`, `schedule_logs/`, `interview_traces/`, `api_logs/`, `media_recordings/` | Gitignored local outbox previews, proctoring verification logs, and session reasoning traces. |
 
 > To connect Neon PostgreSQL: create a free database at [neon.tech](https://neon.tech), paste the connection string into `DATABASE_URL`, and start `server.py`—all tables and initial roles auto-initialize on boot.
@@ -50,7 +50,7 @@ Open **`http://localhost:3000`** in Chrome or Microsoft Edge.
 | `DATABASE_URL` | `postgresql://...sslmode=require` | Neon / PostgreSQL URL (leave empty for local SQLite). |
 | `GEMINI_API_KEY` | *(required for live AI)* | Gemini key for resume analysis, live interview turns, audio STT, and scoring (`GEMINI_API_KEY_2`/`_3` optional fallbacks). |
 | `GEMINI_MODEL_NAME` | `gemini-2.5-flash` | Active Gemini model identifier. |
-| `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD` | `admin@institute.edu.in` | Admin bootstrap credentials when `PORTAL_OPERATION_MODE=manual`. |
+| `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD` | `admin@interview-agent.dev` | Admin bootstrap credentials when `PORTAL_OPERATION_MODE=manual`. |
 | `PORTAL_PUBLIC_URL` | `http://localhost:3000` | Public origin used in email verification links and CORS allowlist. |
 | `CORS_ALLOWED_ORIGINS` | *(optional CSV)* | Extra allowed frontend origins if hosted separately from the backend. |
 | `PORTAL_SESSION_SECRET` | *(optional)* | Secret for signed HMAC-SHA256 `HttpOnly` session cookies. |

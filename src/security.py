@@ -107,7 +107,7 @@ def verify_candidate_password(email: str, password: str, stored_hash: str) -> Tu
 def verify_admin_password(email: str, password: str, admin_record: Dict[str, Any]) -> bool:
     """Verify admin credentials against persisted PBKDF2 record or `.env` bootstrap config."""
     clean_email = (email or "").strip().lower()
-    expected_email = str(admin_record.get("email") or ADMIN_EMAIL or "admin@institute.edu.in").strip().lower()
+    expected_email = str(admin_record.get("email") or ADMIN_EMAIL or "admin@interview-agent.dev").strip().lower()
     if not clean_email or not hmac.compare_digest(clean_email, expected_email):
         return False
 

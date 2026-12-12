@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-FastAPI Entrypoint for Institute AI Interview & Placement Portal (`server.py`).
+FastAPI Entrypoint for End-to-End Interview Agent (`server.py`).
 Cleanly delegates business logic to `src/` modules and data schemas to `models/schemas.py`.
 Runs Uvicorn with hot-reload on `.py`, `.html`, `static/**/*.css`, `static/**/*.js`, and `.env`.
 """
@@ -135,7 +135,7 @@ if getattr(cfg, "PORTAL_PUBLIC_URL", ""):
     if _pub and _pub not in _CORS_ORIGINS:
         _CORS_ORIGINS.append(_pub)
 
-app = FastAPI(title="Institute AI Interview & Placement Portal (Modular v8)", lifespan=_portal_lifespan)
+app = FastAPI(title="End-to-End Interview Agent (Modular v8)", lifespan=_portal_lifespan)
 app.add_middleware(GZipMiddleware, minimum_size=600)
 app.add_middleware(
     CORSMiddleware,
@@ -1471,7 +1471,7 @@ def _render_white_welcome_verification_page(
 ) -> str:
     safe_name = html_lib.escape(candidate_name or "Candidate")
     safe_email = html_lib.escape(candidate_email or "")
-    safe_brand = html_lib.escape(brand_name or "Institute AI")
+    safe_brand = html_lib.escape(brand_name or "End-to-End Interview Agent")
     safe_url = html_lib.escape(redirect_url or "/")
     safe_msg = html_lib.escape(message or "")
 

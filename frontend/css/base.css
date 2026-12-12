@@ -486,6 +486,7 @@ input[type="number"] {
   align-items: center;
   gap: 11px;
   cursor: pointer;
+  min-width: 0;
 }
 
 .brand-logo {
@@ -504,6 +505,7 @@ input[type="number"] {
 .brand-copy {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .brand-title {

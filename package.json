@@ -1,9 +1,9 @@
 {
-  "name": "institute-ai-interview-portal",
+  "name": "end-to-end-interview-agent",
   "version": "8.0.0",
   "author": "Kothapally Anjan Reddy",
   "private": true,
-  "description": "Full-Stack Proctored AI Interview & Placement Portal (Gemini AI + PostgreSQL + Multi-Route UI)",
+  "description": "End-to-End Interview Agent — Full-Stack Proctored Adaptive AI Interview Platform (Gemini AI + PostgreSQL + Multi-Route UI)",
   "scripts": {
     "start": "python server.py",
     "backend": "python server.py",

@@ -1,8 +1,8 @@
 -- =============================================================================
--- PostgreSQL Schema for Institute AI Interview & Placement Platform (v7)
+-- PostgreSQL Schema for End-to-End Interview Agent Platform (v8)
 -- Designed for < 1 GB storage efficiency (160x160 compressed photos & Opus audio)
--- Run: psql -U postgres -c "CREATE DATABASE institute_ai_interview;"
---      psql -U postgres -d institute_ai_interview -f schema.sql
+-- Run: psql -U postgres -c "CREATE DATABASE end_to_end_interview_agent;"
+--      psql -U postgres -d end_to_end_interview_agent -f schema.sql
 -- (Note: server.py also creates these tables automatically on startup!)
 -- =============================================================================
 

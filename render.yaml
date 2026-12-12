@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: institute-ai-interview-portal
+    name: end-to-end-interview-agent
     runtime: docker
     plan: free
     region: singapore

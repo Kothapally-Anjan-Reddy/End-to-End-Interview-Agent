@@ -1,2 +1,2 @@
-"""Core backend modules for the Institute AI Interview Agent Platform."""
+"""Core backend modules for the End-to-End Interview Agent Platform."""
 

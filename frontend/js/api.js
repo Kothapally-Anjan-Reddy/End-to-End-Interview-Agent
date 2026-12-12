@@ -103,7 +103,7 @@ export async function initPortalDatabase() {
     const adminHash = await computePbkdf2Sha256Hash("Admin@2026", adminSalt, 10000);
     appState.portalState = {
       admin: {
-        email: "admin@institute.edu.in",
+        email: "admin@interview-agent.dev",
         saltHex: adminSalt,
         passwordHash: adminHash,
         passwordChanged: false,

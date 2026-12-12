@@ -39,7 +39,7 @@ export const appState = {
     geminiModelName: "gemini-2.5-flash",
     geminiKeyConfigured: false,
     databaseEngine: "postgresql_ready",
-    databaseUrlMasked: "localhost:5432/institute_ai_interview",
+    databaseUrlMasked: "localhost:5432/end_to_end_interview_agent",
     storageUsedMb: 0.04,
     maxStorageMb: 1024,
     storageWarnThresholdPct: 80,
@@ -268,7 +268,7 @@ export function removeDeviceRememberedAccount(email, role = null) {
   } catch {}
 }
 
-const READ_NOTIFS_KEY_PREFIX = "INSTITUTE_AI_READ_NOTIFS_V8_";
+const READ_NOTIFS_KEY_PREFIX = "END_TO_END_READ_NOTIFS_V8_";
 
 function resolveNotifScopeKey(scopeKey = "") {
   const direct = String(scopeKey || "").trim().toLowerCase();

@@ -86,7 +86,7 @@ def build_email_content(event_type: str, data: Dict[str, Any]) -> Tuple[str, str
         pre = f"Confirm your email ({data.get('candidateEmail') or ''}) to activate your {brand} candidate account."
         body = f"""
         <p>Dear <strong>{name}</strong>,</p>
-        <p>Thank you for registering with <strong>{html.escape(brand)}</strong> (<strong>Institute AI &mdash; Placement &amp; Adaptive Interview Studio</strong>).</p>
+        <p>Thank you for registering with <strong>{html.escape(brand)}</strong> (<strong>End-to-End Interview Agent &mdash; Adaptive Interview Studio</strong>).</p>
         <div style="background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #4f46e5;padding:15px 16px;border-radius:10px;margin:16px 0;">
           <strong style="display:block;margin-bottom:6px;color:#0f172a;">About This Website &amp; Why You Received This Email:</strong>
           <p style="margin:0 0 8px 0;font-size:13.5px;color:#334155;">
@@ -108,7 +108,7 @@ def build_email_content(event_type: str, data: Dict[str, Any]) -> Tuple[str, str
         """
         plain = (
             f"Dear {data.get('candidateName', 'Candidate')},\n\n"
-            f"Welcome to {brand} (Institute AI Placement & Adaptive Interview Studio).\n"
+            f"Welcome to {brand} (End-to-End Interview Agent).\n"
             f"We received a registration request for {data.get('candidateEmail', '')}.\n"
             f"To prevent automated bots or unverified accounts, please click the link below to verify your email and activate your workspace:\n\n"
             f"{verify_raw}\n\n"
@@ -522,7 +522,7 @@ def _send_via_brevo_api(
             "accept": "application/json",
             "api-key": api_key,
             "content-type": "application/json",
-            "user-agent": "Institute-AI-Interview-Agent/1.0",
+            "user-agent": "End-to-End-Interview-Agent/1.0",
         },
         method="POST",
     )
@@ -656,9 +656,9 @@ def send_email_sync(event_type: str, data: Dict[str, Any]) -> Dict[str, Any]:
     msg["Reply-To"] = formataddr((cfg.EMAIL_BRAND_NAME, sender))
     msg["To"] = recipient
     msg["Date"] = formatdate(localtime=True)
-    domain_part = sender.split("@", 1)[1].strip() if "@" in sender else "institute.local"
+    domain_part = sender.split("@", 1)[1].strip() if "@" in sender else "interview-agent.local"
     msg["Message-ID"] = make_msgid(domain=domain_part)
-    msg["X-Mailer"] = "Institute-AI-Placement-Studio/1.0"
+    msg["X-Mailer"] = "End-to-End-Interview-Agent/1.0"
     msg.attach(MIMEText(plain_text, "plain", "utf-8"))
     msg.attach(MIMEText(html_body, "html", "utf-8"))
 

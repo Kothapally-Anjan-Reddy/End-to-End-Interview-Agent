@@ -11,7 +11,7 @@ import {
   savePortalDatabase,
   sendLifecycleEmail
 } from "./api.js";
-import { MAX_TAB_SWITCH_STRIKES, STORAGE_KEY_V7, apiUrl } from "./config.js";
+import { DEVICE_ACCOUNTS_KEY, MAX_TAB_SWITCH_STRIKES, STORAGE_KEY_V7, apiUrl } from "./config.js";
 import {
   navigateToAdminRoute,
   releaseRoleResultsImmediately,
@@ -2186,13 +2186,13 @@ async function executeFullPortalReset() {
       localStorage.removeItem(STORAGE_KEY_V7);
     } catch {}
     try {
-      localStorage.removeItem("INSTITUTE_AI_DEVICE_LOCAL_ACCOUNTS_V8");
+      localStorage.removeItem(DEVICE_ACCOUNTS_KEY);
     } catch {}
     const adminSalt = "a9f402c1e8b3719045d2c8f110293847";
     const adminHash = await computePbkdf2Sha256Hash("Admin@2026", adminSalt, 10000);
     appState.portalState = {
       admin: {
-        email: "admin@institute.edu.in",
+        email: "admin@interview-agent.dev",
         saltHex: adminSalt,
         passwordHash: adminHash,
         passwordChanged: false,
